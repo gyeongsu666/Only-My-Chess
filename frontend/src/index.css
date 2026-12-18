@@ -397,7 +397,6 @@ button.brand:hover .brand-mark { filter: brightness(1.1); }
 }
 
 /* 추천 카드: 최선의 수 / 사람의 선택 */
-.rec-tabs { margin: 2px 0 12px; }
 .rec { list-style: none; margin: 0; padding: 0; border: 1px solid var(--sep); border-radius: 12px; overflow: hidden; }
 .rec li { display: grid; grid-template-columns: 26px 64px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; font-size: 15px; }
 .rec li + li { border-top: 1px solid var(--sep); }
@@ -407,6 +406,4 @@ button.brand:hover .brand-mark { filter: brightness(1.1); }
 .rec .score { font-variant-numeric: tabular-nums; font-weight: 750; font-size: 14px; min-width: 58px; text-align: center; padding: 4px 8px; border-radius: 8px; }
 .rec .score.w { background: #f2f2f5; color: #1d1d1f; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
 .rec .score.b { background: #2c2c2e; color: #f5f5f7; }
-.rec .bar { height: 8px; border-radius: 999px; background: var(--fill); overflow: hidden; }
-.rec .bar i { display: block; height: 100%; background: #ff9500; border-radius: inherit; }
 .rec-note { margin: 10px 2px 0; font-size: 13px; }

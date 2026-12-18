@@ -3,7 +3,7 @@ import { Chess } from 'chess.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chessboard } from 'react-chessboard';
 import { getEngine, type Analysis } from '../lib/engine';
-import { maiaPredict, sampleMove, type MaiaMove } from '../lib/maia';
+import { maiaPredict, sampleMove } from '../lib/maia';
 import { loadMaia, onLoadProgress, type LoadState } from '../lib/maiaLocal';
 import { GRADE_INFO, formatScore } from '../lib/grading';
 import {
@@ -50,7 +50,6 @@ export type ContinueRequest = { key: number; plies: Ply[]; myColor: Side; aiElo:
 
 export function PlayPage({ continueRequest, onSaved }: { continueRequest?: ContinueRequest | null; onSaved?: () => void }) {
   const [aiElo, setAiElo] = useState(1100);
-  const [myElo, setMyElo] = useState(1100);
   const [myColor, setMyColor] = useState<Side>('w');
   const [plies, setPlies] = useState<Ply[]>([]);
   const [analyses, setAnalyses] = useState<Record<string, Analysis>>({});
@@ -59,8 +58,6 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
   const [aiSource, setAiSource] = useState<'book' | 'maia' | 'stockfish' | null>(null);
   const [openings, setOpenings] = useState<Opening[] | null>(null);
   const [showBest, setShowBest] = useState(false);
-  const [human, setHuman] = useState<{ fen: string; moves: MaiaMove[]; from: 'book' | 'maia' } | null>(null);
-  const [humanLoading, setHumanLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const requested = useRef(new Set<string>());
   const gameId = useRef(0);
@@ -120,7 +117,6 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
         setPlies((prev) => [...prev, ply]);
         setViewIndex(null);
         setShowBest(false);
-        setHuman(null);
         return true;
       } catch {
         return false;
@@ -145,7 +141,7 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
       // 그 뒤(또는 책에서 벗어나면): Maia2, 모델을 못 불러오면 Stockfish 대체
       if (!uci) {
         try {
-          const r = await maiaPredict(liveFen, aiElo, myElo);
+          const r = await maiaPredict(liveFen, aiElo, aiElo); // 상대(나)도 같은 수준으로 가정
           uci = sampleMove(r.moves);
           setAiSource('maia');
           setError(null);
@@ -176,7 +172,6 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
     setViewIndex(null);
     setAiThinking(false);
     setShowBest(false);
-    setHuman(null);
     setMyColor(color);
   };
 
@@ -220,32 +215,9 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
     setPlies(plies.slice(0, n));
     setViewIndex(null);
     setShowBest(false);
-    setHuman(null);
-  };
-
-  const askHuman = async () => {
-    if (shownIndex < BOOK_PLIES && openings) {
-      const hist = plies.slice(0, shownIndex).map((p) => p.uci);
-      const bm = bookMoves(openings, hist).slice(0, 3);
-      if (bm.length) {
-        setHuman({ fen: shownFen, moves: bm.map((m) => ({ uci: m.uci, prob: m.share })), from: 'book' });
-        return;
-      }
-    }
-    setHumanLoading(true);
-    try {
-      const r = await maiaPredict(shownFen, myElo, aiElo);
-      setHuman({ fen: shownFen, moves: r.moves.slice(0, 3), from: 'maia' });
-      setError(null);
-    } catch {
-      setError('Maia2 모델을 불러오지 못했습니다.');
-    } finally {
-      setHumanLoading(false);
-    }
   };
 
   const shownAnalysis = analyses[shownFen];
-  const humanShown = !!human && human.fen === shownFen;
   const shownWhiteToMove = shownFen.split(' ')[1] === 'w';
   const lastPly = shownIndex > 0 ? graded[shownIndex - 1] : null;
   const myLast = graded.slice(0, shownIndex).reverse().find((p) => p.color === myColor) ?? null;
@@ -255,14 +227,11 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
     if (showBest && shownAnalysis) {
       return shownAnalysis.lines.slice(0, 3).map((l, i) => uciToArrow(l.pv[0], ARROW_COLORS[i]));
     }
-    if (human && human.fen === shownFen) {
-      return human.moves.map((m) => uciToArrow(m.uci, ARROW.human));
-    }
     if (lastPly && lastPly.color === myColor && lastPly.bestUci && (lastPly.grade === 'mistake' || lastPly.grade === 'miss' || lastPly.grade === 'blunder')) {
       return [uciToArrow(lastPly.bestUci, ARROW.hint)];
     }
     return [];
-  }, [showBest, shownAnalysis, human, shownFen, lastPly, myColor]);
+  }, [showBest, shownAnalysis, lastPly, myColor]);
 
   const squareStyles = useMemo(() => {
     if (!lastPly) return {};
@@ -337,7 +306,7 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
             <button onClick={() => setViewIndex(Math.max(0, shownIndex - 1))} disabled={shownIndex === 0} aria-label="이전 국면"><Icon.prev /></button>
             <button onClick={() => setViewIndex(shownIndex + 1 >= plies.length ? null : shownIndex + 1)} disabled={viewIndex === null} aria-label="다음 국면"><Icon.next /></button>
             <button onClick={undo} disabled={aiThinking || plies.length === 0}><Icon.undo />무르기</button>
-            <button className={showBest ? 'on' : ''} onClick={() => { setShowBest(!showBest); setHuman(null); }}><Icon.star />최선의 수</button>
+            <button className={showBest ? 'on' : ''} onClick={() => setShowBest(!showBest)}><Icon.star />최선의 수</button>
           </div>
         </div>
 
@@ -381,17 +350,8 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
 
           <section className="card">
             <div className="card-head">
-              <h3>추천</h3>
-              {(showBest || humanShown) && <button className="plain" onClick={() => { setShowBest(false); setHuman(null); }}>숨기기</button>}
-            </div>
-            <div className="segmented full rec-tabs" role="tablist" aria-label="추천 종류">
-              <button role="tab" aria-selected={showBest} className={showBest ? 'on' : ''} onClick={() => { setShowBest(!showBest); setHuman(null); }}>
-                최선의 수
-              </button>
-              <button role="tab" aria-selected={humanShown} className={humanShown ? 'on' : ''} disabled={humanLoading}
-                onClick={() => { setShowBest(false); if (humanShown) setHuman(null); else void askHuman(); }}>
-                {humanLoading ? '묻는 중…' : `${myElo} 수준 사람이라면`}
-              </button>
+              <h3>최선의 수</h3>
+              <button className={showBest ? 'plain' : 'tinted'} onClick={() => setShowBest(!showBest)}>{showBest ? '숨기기' : '보기'}</button>
             </div>
             {showBest && shownAnalysis && (
               <ol className="rec" aria-label="엔진 추천 수">
@@ -410,26 +370,10 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
               </ol>
             )}
             {showBest && !shownAnalysis && <p className="muted rec-note">분석 중…</p>}
-            {humanShown && human && (
-              <ol className="rec" aria-label="사람들이 많이 두는 수">
-                {human.moves.map((m, i) => (
-                  <li key={m.uci}>
-                    <span className="rank" style={{ background: ARROW.human }}>{i + 1}</span>
-                    <span className="rec-san">{uciToSan(shownFen, m.uci)}</span>
-                    <span className="bar" aria-hidden><i style={{ width: `${Math.round(m.prob * 100)}%` }} /></span>
-                    <span className="score w">{(m.prob * 100).toFixed(0)}%</span>
-                  </li>
-                ))}
-              </ol>
-            )}
             <p className="muted rec-note">
               {showBest
                 ? '점수는 백 기준이에요. +1.0이면 백이 폰 1개만큼 유리해요. 회색 글씨는 그 뒤 이어지는 수순.'
-                : humanShown && human
-                  ? human.from === 'book'
-                    ? '오프닝 데이터에서 이 수순으로 이어지는 비율이에요.'
-                    : `${myElo} 수준 사람들이 이 국면에서 두는 비율(Maia2 예측)이에요.`
-                  : '고르면 보드에 화살표로도 보여요.'}
+                : 'Stockfish가 고른 상위 3수를 점수와 함께 보여 주고, 보드에 화살표로도 그려요.'}
             </p>
           </section>
 
@@ -453,18 +397,12 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
           <details className="card" open={!inProgress} key={inProgress ? 'playing' : 'idle'}>
             <summary>
               <h3>대국 설정</h3>
-              <span className="muted small" style={{ marginLeft: 'auto' }}>AI {aiElo} · 나 {myElo}</span>
+              <span className="muted small" style={{ marginLeft: 'auto' }}>AI {aiElo}</span>
               <Icon.chev />
             </summary>
             <div className="setting">
               <span>상대 AI 수준<small>Maia2가 이 레이팅의 사람처럼 둬요</small></span>
               <select value={aiElo} onChange={(e) => setAiElo(Number(e.target.value))} aria-label="상대 AI 수준">
-                {LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
-              </select>
-            </div>
-            <div className="setting">
-              <span>내 수준<small>"사람이라면?" 추천의 기준</small></span>
-              <select value={myElo} onChange={(e) => setMyElo(Number(e.target.value))} aria-label="내 수준">
                 {LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
               </select>
             </div>
