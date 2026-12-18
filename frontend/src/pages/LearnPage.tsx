@@ -47,8 +47,7 @@ export function LearnPage({ onPlay }: { onPlay: () => void }) {
 
   return (
     <div className="learn-home">
-      <h1 className="large-title">학습</h1>
-      <p className="page-sub">오프닝 수순을 따라 두고, 단계별 퍼즐로 전술 감각을 익혀 보세요.</p>
+      <h1 className="large-title">Only My Chess</h1>
 
       <section className="home-hero">
         <div>
@@ -120,7 +119,6 @@ function PhaseView({ view, setView }: { view: Extract<View, { phase: Phase }>; s
     <div className="phase">
       <BackButton label="학습" onClick={() => setView({ kind: 'home' })} />
       <h1 className="large-title">{phase.label} 퍼즐</h1>
-      <p className="page-sub">{phase.desc}</p>
 
       <h2 className="section-title">주제</h2>
       <div className="chips" role="radiogroup" aria-label="주제">
@@ -195,7 +193,6 @@ function OpeningsView({ view, setView }: { view: Extract<View, { kind: 'openings
     <div className="openings">
       <BackButton label="학습" onClick={() => setView({ kind: 'home' })} />
       <h1 className="large-title">오프닝 배우기</h1>
-      <p className="page-sub">수순을 보고, 직접 따라 두고, 그 오프닝에서 나온 퍼즐까지 풀어 봅니다.</p>
       {group('w', '백으로 두는 오프닝')}
       {group('b', '흑으로 두는 오프닝')}
     </div>

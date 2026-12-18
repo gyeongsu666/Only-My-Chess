@@ -354,3 +354,10 @@ label.inline { display: inline-flex; gap: 8px; align-items: center; font-size: 1
   .tiles { grid-template-columns: 1fr; }
 }
 .evalbar { box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+
+/* 로고만 남긴 상단 바 */
+.brand-mark { width: 32px; height: 32px; border-radius: 9px; font-size: 19px; }
+/* AI 대국: 제목 없이 보드를 화면 높이에 맞춰 크게 */
+.stage.stage-play { grid-template-columns: minmax(0, min(760px, calc(100vh - 200px))) minmax(300px, 1fr); }
+@media (max-width: 900px) { .stage.stage-play { grid-template-columns: 1fr; } .stage-play .board-col { max-width: 760px; } }
+@media (max-width: 760px) { .stage-play .board-col { max-width: none; } }

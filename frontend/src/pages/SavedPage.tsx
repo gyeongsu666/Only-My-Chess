@@ -74,7 +74,6 @@ export function SavedPage({ refreshKey, onPlay, onContinue }: Props) {
       <div className="head-actions">
         <div>
           <h1 className="large-title">저장한 대국</h1>
-          <p className="page-sub" style={{ marginBottom: 0 }}>이 브라우저에만 저장돼요. 가끔 PGN으로 내보내 두세요.</p>
         </div>
         <div className="row">
           <button className={importing ? 'tinted' : ''} onClick={() => setImporting(!importing)}>PGN 가져오기</button>

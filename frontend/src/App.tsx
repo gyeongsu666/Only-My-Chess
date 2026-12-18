@@ -26,9 +26,8 @@ export default function App() {
     <div className="app">
       {/* PC: 위쪽 세그먼트 컨트롤, 휴대폰: 아래쪽 탭 바(애플 앱 방식) */}
       <header className="topbar">
-        <div className="brand">
+        <div className="brand" role="img" aria-label="Only My Chess">
           <span className="brand-mark" aria-hidden>♞</span>
-          Only My Chess
         </div>
         <nav className="segmented" aria-label="메뉴">
           {TABS.map((t) => (

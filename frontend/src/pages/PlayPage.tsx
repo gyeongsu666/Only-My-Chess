@@ -276,14 +276,12 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
 
   return (
     <div>
-      <div className="page-head">
-        <h1 className="large-title">AI 대국</h1>
-        <p className="muted">
-          Maia2 {aiElo} 수준 AI와 {myColor === 'w' ? '백' : '흑'}으로 두는 중
-          {!maiaLoad.done && ` · Maia2 모델 받는 중 ${maiaLoad.total ? `${Math.round((maiaLoad.loaded / maiaLoad.total) * 100)}%` : `${(maiaLoad.loaded / 1e6).toFixed(0)}MB`}`}
+      {!maiaLoad.done && (
+        <p className="muted small" style={{ margin: '0 0 10px' }}>
+          Maia2 모델 받는 중 {maiaLoad.total ? `${Math.round((maiaLoad.loaded / maiaLoad.total) * 100)}%` : `${(maiaLoad.loaded / 1e6).toFixed(0)}MB`}
         </p>
-      </div>
-      <div className="stage">
+      )}
+      <div className="stage stage-play">
         <div className="board-col">
           <div className="board-wrap">
             <EvalBar whitePct={whitePct} flipped={myColor === 'b'} />
