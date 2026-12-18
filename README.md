@@ -22,7 +22,7 @@ datasets:
 체스 초보자를 위한 웹 소프트웨어다.
 
 - 앱: https://huggingface.co/spaces/gyeongsu11/chess-learning-ai
-- 코드: https://github.com/gyeongsu666/chess-learning-ai
+- 코드: https://github.com/gyeongsu666/Only-My-Chess
 
 - **학습**: 오프닝 12개 따라 두기, 오프닝 전술·미들게임·엔드게임 퍼즐(주제·난이도별)
 - **AI 대국**: 사람처럼 두는 Maia2(레이팅 800~2000)와 대국, 수마다 점수·등급, 최선의 수 추천, "내 수준의 사람이라면?"
