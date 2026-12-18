@@ -1,0 +1,14 @@
+# 의존성·빌드 결과
+node_modules/
+dist/
+.venv/
+__pycache__/
+backend/static/
+
+# 큰 파일: 원본 데이터(허깅페이스에서 다시 받음), 변환한 모델(허깅페이스 모델 저장소에 있음), 배포용 복사본
+data/raw/
+onnx_out/
+deploy/
+frontend/public/models/
+*.onnx
+*.parquet
