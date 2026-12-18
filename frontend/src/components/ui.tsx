@@ -1,6 +1,7 @@
 // 공용 UI 조각: 아이콘(SF Symbols 느낌의 선 아이콘), 뒤로 버튼, 판 아래 안내 띠, 판 색상.
 import type { CSSProperties, ReactNode } from 'react';
 import type { SquareRenderer } from 'react-chessboard';
+import { Chess } from 'chess.js';
 import { GRADE_INFO, type Grade } from '../lib/grading';
 
 const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
@@ -108,25 +109,64 @@ export const ARROW = {
   human: 'rgba(255, 149, 0, 0.85)',
 };
 
+export type BoardBadge = { symbol: ReactNode; label: string; color: string; ink: string };
+
+const Crown = () => (
+  <svg viewBox="0 0 24 24" width="62%" height="62%" aria-hidden>
+    <path fill="currentColor" d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5L3 8z" />
+  </svg>
+);
+
+/** 체크메이트면 진 쪽 킹에 빨간 "#" 배지와 빨간 칸, 이긴 쪽 킹에 왕관 배지(chess.com 방식). */
+function mateMarks(fen: string) {
+  const badges: Record<string, BoardBadge> = {};
+  const styles: Record<string, CSSProperties> = {};
+  const c = new Chess(fen);
+  if (!c.isCheckmate()) return { badges, styles };
+  const loser = c.turn();
+  for (const row of c.board()) {
+    for (const p of row) {
+      if (!p || p.type !== 'k') continue;
+      if (p.color === loser) {
+        badges[p.square] = { symbol: '#', label: '체크메이트', color: '#e5484d', ink: '#ffffff' };
+        styles[p.square] = { background: 'radial-gradient(circle, rgba(229, 72, 77, 0.95) 0%, rgba(229, 72, 77, 0.75) 45%, rgba(229, 72, 77, 0.25) 75%)' };
+      } else {
+        badges[p.square] = { symbol: <Crown />, label: '승리', color: '#f5b400', ink: '#3d2f00' };
+      }
+    }
+  }
+  return { badges, styles };
+}
+
 /**
- * 방금 둔 수의 도착 칸 오른쪽 위에 등급 배지를 그리는 squareRenderer.
+ * 보드 꾸미기: 방금 둔 수의 도착 칸 오른쪽 위 등급 배지 + 체크메이트 표시.
  * react-chessboard는 squareRenderer가 칸 안쪽을 통째로 대신하므로 squareStyles도 여기서 다시 칠한다.
  */
-export function gradeSquareRenderer(
-  target: { square: string; grade: Grade } | null,
-  squareStyles: Record<string, CSSProperties>,
-): SquareRenderer | undefined {
-  if (!target) return undefined;
-  const info = GRADE_INFO[target.grade];
-  return ({ square, children }) => {
-    if (square !== target.square) return null as unknown as React.JSX.Element; // 나머지 칸은 기본 그리기
+export function boardDecor(
+  fen: string,
+  last: { square: string; grade: Grade } | null,
+  baseStyles: Record<string, CSSProperties>,
+): { squareStyles: Record<string, CSSProperties>; squareRenderer: SquareRenderer | undefined } {
+  const mate = mateMarks(fen);
+  const squareStyles = { ...baseStyles, ...mate.styles };
+  const badges: Record<string, BoardBadge> = {};
+  if (last) {
+    const g = GRADE_INFO[last.grade];
+    badges[last.square] = { symbol: g.symbol, label: g.label, color: g.color, ink: g.ink };
+  }
+  Object.assign(badges, mate.badges); // 같은 칸이면 체크메이트 표시가 우선
+  if (!Object.keys(badges).length) return { squareStyles, squareRenderer: undefined };
+  const squareRenderer: SquareRenderer = ({ square, children }) => {
+    const b = badges[square];
+    if (!b) return null as unknown as React.JSX.Element; // 나머지 칸은 기본 그리기
     return (
       <div className="sq-host" style={{ width: '100%', height: '100%', position: 'relative', ...squareStyles[square] }}>
         {children}
-        <span className="sq-badge" style={{ background: info.color, color: info.ink }} title={info.label} aria-label={info.label}>
-          {info.symbol}
+        <span className="sq-badge" style={{ background: b.color, color: b.ink }} title={b.label} aria-label={b.label}>
+          {b.symbol}
         </span>
       </div>
     );
   };
+  return { squareStyles, squareRenderer };
 }

@@ -5,7 +5,8 @@ import { Chessboard } from 'react-chessboard';
 import { Chess } from 'chess.js';
 import { recordResult, getProgress, TOPIC_KO, type Puzzle } from '../lib/puzzles';
 import { uciToArrow, uciToSan } from '../lib/game';
-import { ARROW, BackButton, HL, Icon, Prompt, boardTheme } from './ui';
+import { ARROW, BackButton, HL, Icon, Prompt, boardDecor, boardTheme } from './ui';
+import { useClickMove } from './useClickMove';
 
 type Status = 'loading' | 'playing' | 'wrong' | 'solved' | 'shown';
 
@@ -130,6 +131,9 @@ export function PuzzleRunner({ puzzles, backLabel, title, subtitle, tip, onBack 
   }
   if (hint >= 1 && expected && status !== 'shown') squareStyles[expected.slice(0, 2)] = HL.hint;
 
+  const click = useClickMove({ fen, side: myColor, enabled: status === 'playing' || status === 'wrong', onMove: onDrop });
+  const decor = boardDecor(fen, null, { ...squareStyles, ...click.styles });
+
   const progress = getProgress();
   const solvedCount = puzzles.filter((p) => progress[p.id]?.solved).length;
   void progressTick;
@@ -185,7 +189,10 @@ export function PuzzleRunner({ puzzles, backLabel, title, subtitle, tip, onBack 
                   position: fen,
                   boardOrientation: myColor === 'w' ? 'white' : 'black',
                   arrows,
-                  squareStyles,
+                  squareStyles: decor.squareStyles,
+                  squareRenderer: decor.squareRenderer,
+                  onSquareClick: click.onSquareClick,
+                  onPieceDrag: click.clear,
                   allowDragging: status === 'playing' || status === 'wrong',
                   canDragPiece: ({ piece }) => piece.pieceType[0] === myColor,
                   onPieceDrop: ({ sourceSquare, targetSquare }) => (targetSquare ? onDrop(sourceSquare, targetSquare) : false),

@@ -18,7 +18,8 @@ import {
 } from '../lib/game';
 import { BOOK_PLIES, bookMoves, currentOpening, loadOpenings, pickBookMove, type Opening } from '../lib/book';
 import { EvalBar, EvalPill } from '../components/EvalBar';
-import { ARROW, Icon, Prompt, boardTheme, gradeSquareRenderer } from '../components/ui';
+import { ARROW, Icon, Prompt, boardTheme, boardDecor } from '../components/ui';
+import { useClickMove } from '../components/useClickMove';
 import { openingKo } from '../lib/openingKo';
 import { MoveList } from '../components/MoveList';
 import { buildPgn, newId, saveGame, toSavedMoves, today, type SavedGame } from '../lib/storage';
@@ -60,6 +61,9 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
   const myTurn = turn === myColor && !status.over;
   const graded = useMemo(() => gradePlies(plies, analyses, openings), [plies, analyses, openings]);
   const summary = useMemo(() => summarize(graded, myColor), [graded, myColor]);
+  // 내 수의 평가가 아직 안 나왔으면 AI는 기다린다(평가를 먼저 보여 주고 AI가 둔다).
+  const lastGraded = graded[graded.length - 1];
+  const waitingGrade = !!lastGraded && lastGraded.color === myColor && lastGraded.grade === null;
 
   useEffect(() => {
     loadOpenings().then(setOpenings).catch(() => setOpenings([]));
@@ -111,7 +115,7 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
 
   // AI 차례: 처음 10수는 오프닝 책, 그 뒤는 Maia2, 모델을 못 불러오면 Stockfish로 대신 둔다.
   useEffect(() => {
-    if (status.over || turn === myColor || aiFor.current === liveFen || !openings) return;
+    if (status.over || turn === myColor || aiFor.current === liveFen || !openings || waitingGrade) return;
     aiFor.current = liveFen;
     const id = gameId.current;
     setAiThinking(true);
@@ -137,13 +141,13 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
           setError('Maia2 모델을 불러오지 못해 Stockfish(약하게)로 대신 두었습니다.');
         }
       }
-      await new Promise((r) => setTimeout(r, 300));
+      await new Promise((r) => setTimeout(r, 700)); // 내 수 평가 배지를 잠깐 볼 시간
       if (id !== gameId.current) return;
       setAiThinking(false);
       pushMove(uci.slice(0, 2), uci.slice(2, 4), uci[4]);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [liveFen, turn, myColor, status.over, openings]);
+  }, [liveFen, turn, myColor, status.over, openings, waitingGrade]);
 
   const newGame = (color: Side, startPlies: Ply[] = []) => {
     gameId.current += 1;
@@ -251,10 +255,6 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
       [lastPly.uci.slice(2, 4)]: { background: color },
     };
   }, [lastPly]);
-  const squareRenderer = useMemo(
-    () => gradeSquareRenderer(lastPly?.grade ? { square: lastPly.uci.slice(2, 4), grade: lastPly.grade } : null, squareStyles),
-    [lastPly, squareStyles],
-  );
 
   const opening = useMemo(
     () => (openings ? currentOpening(openings, plies.slice(0, shownIndex).map((p) => p.uci)) : null),
@@ -262,6 +262,11 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
   );
 
   const canMove = myTurn && viewIndex === null && !aiThinking;
+  const click = useClickMove({ fen: shownFen, side: myColor, enabled: canMove, onMove: pushMove });
+  const decor = useMemo(
+    () => boardDecor(shownFen, lastPly?.grade ? { square: lastPly.uci.slice(2, 4), grade: lastPly.grade } : null, { ...squareStyles, ...click.styles }),
+    [shownFen, lastPly, squareStyles, click.styles],
+  );
   const whitePct = whiteWin(shownFen, analyses);
   const openingName = opening ? openingKo(opening.name) : null;
   const inProgress = plies.length > 0 && !status.over;
@@ -273,9 +278,9 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
   ) : aiThinking ? (
     <Prompt side={myColor === 'w' ? 'b' : 'w'} title="AI가 생각하는 중" sub={aiSource === 'book' || plies.length < BOOK_PLIES ? '처음 10수는 오프닝 데이터로 둬요' : `Maia2 ${aiElo} 수준`} end={<EvalPill whitePct={whitePct} />} />
   ) : myTurn ? (
-    <Prompt side={myColor} title="내 차례예요" sub={openingName ? openingName.ko : '기물을 끌어서 두세요'} end={<EvalPill whitePct={whitePct} />} />
+    <Prompt side={myColor} title="내 차례예요" sub={openingName ? openingName.ko : '기물을 끌거나 눌러서 두세요'} end={<EvalPill whitePct={whitePct} />} />
   ) : (
-    <Prompt side={myColor === 'w' ? 'b' : 'w'} title="AI 차례" end={<EvalPill whitePct={whitePct} />} />
+    <Prompt side={myColor === 'w' ? 'b' : 'w'} title={waitingGrade ? '내 수를 평가하는 중' : 'AI 차례'} sub={waitingGrade ? 'Stockfish가 방금 둔 수를 보고 있어요' : undefined} end={<EvalPill whitePct={whitePct} />} />
   );
 
   return (
@@ -297,8 +302,10 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
                   position: shownFen,
                   boardOrientation: myColor === 'w' ? 'white' : 'black',
                   arrows,
-                  squareStyles,
-                  squareRenderer,
+                  squareStyles: decor.squareStyles,
+                  squareRenderer: decor.squareRenderer,
+                  onSquareClick: click.onSquareClick,
+                  onPieceDrag: click.clear,
                   allowDragging: canMove,
                   canDragPiece: ({ piece }) => piece.pieceType[0] === myColor,
                   onPieceDrop: ({ sourceSquare, targetSquare }) =>

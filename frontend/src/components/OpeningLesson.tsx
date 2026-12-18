@@ -8,6 +8,7 @@ import { START_FEN, uciToArrow } from '../lib/game';
 import { getEngine } from '../lib/engine';
 import { formatScore } from '../lib/grading';
 import { ARROW, BackButton, HL, Icon, Prompt, boardTheme } from './ui';
+import { useClickMove } from './useClickMove';
 
 type Mode = 'watch' | 'quiz' | 'puzzles';
 
@@ -90,6 +91,13 @@ export function OpeningLesson({ opening, onBack }: { opening: CuratedOpening; on
     return true;
   };
 
+  const click = useClickMove({
+    fen: fens[qPos] ?? START_FEN,
+    side: mySide,
+    enabled: mode === 'quiz' && qPos < n && sideOf(qPos) === mySide,
+    onMove: onQuizDrop,
+  });
+
   if (mode === 'puzzles') {
     return (
       <PuzzleRunner
@@ -148,7 +156,9 @@ export function OpeningLesson({ opening, onBack }: { opening: CuratedOpening; on
                   id: 'opening',
                   position: fens[shownPos] ?? START_FEN,
                   boardOrientation: mySide === 'w' ? 'white' : 'black',
-                  squareStyles,
+                  squareStyles: isQuiz ? { ...squareStyles, ...click.styles } : squareStyles,
+                  onSquareClick: click.onSquareClick,
+                  onPieceDrag: click.clear,
                   arrows,
                   allowDragging: isQuiz && !quizDone && sideOf(qPos) === mySide,
                   canDragPiece: ({ piece }) => piece.pieceType[0] === mySide,

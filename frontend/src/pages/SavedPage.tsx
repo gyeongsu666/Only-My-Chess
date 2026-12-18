@@ -20,7 +20,7 @@ import { getEngine, type Analysis } from '../lib/engine';
 import { GRADE_INFO } from '../lib/grading';
 import { EvalBar, EvalPill } from '../components/EvalBar';
 import { GradeBadge, MoveList } from '../components/MoveList';
-import { ARROW, BackButton, HL, Icon, Prompt, boardTheme, gradeSquareRenderer } from '../components/ui';
+import { ARROW, BackButton, HL, Icon, Prompt, boardTheme, boardDecor } from '../components/ui';
 
 type Props = {
   refreshKey: number;
@@ -191,7 +191,7 @@ function Replay({ game, openings, onBack, onContinue }: { game: SavedGame; openi
     }
   }
 
-  const squareRenderer = gradeSquareRenderer(cur?.grade ? { square: cur.uci.slice(2, 4), grade: cur.grade } : null, squareStyles);
+  const decor = boardDecor(fen, cur?.grade ? { square: cur.uci.slice(2, 4), grade: cur.grade } : null, squareStyles);
 
   // F6 복기: 내 수 중 아쉬운 수 목록
   const bad = graded
@@ -237,8 +237,8 @@ function Replay({ game, openings, onBack, onContinue }: { game: SavedGame; openi
                   position: fen,
                   boardOrientation: my === 'w' ? 'white' : 'black',
                   arrows,
-                  squareStyles,
-                  squareRenderer,
+                  squareStyles: decor.squareStyles,
+                  squareRenderer: decor.squareRenderer,
                   allowDragging: false,
                 }}
               />
