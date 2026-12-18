@@ -19,7 +19,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <h1>♞ 체스 학습 AI</h1>
+        <h1>♞ Only My Chess</h1>
         <nav>
           {TABS.map((t) => (
             <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>

@@ -76,7 +76,7 @@ export function buildPgn(g: Omit<SavedGame, 'pgn'>): string {
   const opp = g.opponent.type === 'maia2' ? `Maia2 ${g.opponent.elo}` : '상대';
   const headers = [
     ['Event', g.title],
-    ['Site', '체스 학습 AI'],
+    ['Site', 'Only My Chess'],
     ['Date', g.createdAt.slice(0, 10).replace(/-/g, '.')],
     ['White', g.myColor === 'white' ? me : opp],
     ['Black', g.myColor === 'black' ? me : opp],

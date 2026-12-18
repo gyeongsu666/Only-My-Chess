@@ -1,5 +1,5 @@
 ---
-title: 체스 학습 AI
+title: Only My Chess
 emoji: ♟️
 colorFrom: green
 colorTo: gray
@@ -17,11 +17,11 @@ datasets:
   - Lichess/chess-openings-translations
 ---
 
-# 체스 학습 AI
+# Only My Chess
 
 체스 초보자를 위한 웹 소프트웨어다.
 
-- 앱: https://huggingface.co/spaces/gyeongsu11/chess-learning-ai
+- 앱: https://huggingface.co/spaces/gyeongsu11/Only-My-Chess
 - 코드: https://github.com/gyeongsu666/Only-My-Chess
 
 - **학습**: 오프닝 12개 따라 두기, 오프닝 전술·미들게임·엔드게임 퍼즐(주제·난이도별)
