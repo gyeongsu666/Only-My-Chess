@@ -388,3 +388,25 @@ button.brand:hover .brand-mark { filter: brightness(1.1); }
 .moves-grid .mv-cell { padding: 2px 4px; min-height: 34px; display: flex; align-items: center; }
 .moves-grid .mv-cell button.mv { width: 100%; }
 .moves-grid .odd { background: rgba(118, 118, 128, 0.06); }
+/* AI 대국(PC): 체스판은 그대로 두고 오른쪽 정보 칸만 스크롤 */
+@media (min-width: 901px) {
+  main:has(> div:not([hidden]) .stage-play) { padding-bottom: 20px; }
+  .stage.stage-play { grid-template-columns: minmax(0, min(760px, calc(100dvh - 250px))) minmax(300px, 1fr); height: calc(100dvh - 56px - 28px - 20px); align-items: stretch; }
+  .stage-play .board-col { position: static; min-height: 0; }
+  .stage-play .side { height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 0 6px 16px 2px; margin-right: -6px; scrollbar-width: thin; }
+}
+
+/* 추천 카드: 최선의 수 / 사람의 선택 */
+.rec-tabs { margin: 2px 0 12px; }
+.rec { list-style: none; margin: 0; padding: 0; border: 1px solid var(--sep); border-radius: 12px; overflow: hidden; }
+.rec li { display: grid; grid-template-columns: 26px 64px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; font-size: 15px; }
+.rec li + li { border-top: 1px solid var(--sep); }
+.rec .rank { width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+.rec .rec-san { font-weight: 750; font-size: 16px; }
+.rec .pv { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rec .score { font-variant-numeric: tabular-nums; font-weight: 750; font-size: 14px; min-width: 58px; text-align: center; padding: 4px 8px; border-radius: 8px; }
+.rec .score.w { background: #f2f2f5; color: #1d1d1f; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.rec .score.b { background: #2c2c2e; color: #f5f5f7; }
+.rec .bar { height: 8px; border-radius: 999px; background: var(--fill); overflow: hidden; }
+.rec .bar i { display: block; height: 100%; background: #ff9500; border-radius: inherit; }
+.rec-note { margin: 10px 2px 0; font-size: 13px; }

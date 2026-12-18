@@ -1,4 +1,5 @@
 // F3·F4·F5: Maia2와 대국하면서 수마다 점수·등급을 보고 최선의 수를 추천받는다.
+import { Chess } from 'chess.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chessboard } from 'react-chessboard';
 import { getEngine, type Analysis } from '../lib/engine';
@@ -25,6 +26,21 @@ import { MoveList } from '../components/MoveList';
 import { buildPgn, newId, saveGame, toSavedMoves, today, type SavedGame } from '../lib/storage';
 
 const LEVELS = [800, 1100, 1400, 1700, 2000];
+/** 추천 수(pv[0]) 뒤에 이어지는 수순 n수를 SAN으로. */
+function pvToSan(fen: string, pv: string[], n: number): string {
+  const c = new Chess(fen);
+  const out: string[] = [];
+  try {
+    pv.slice(0, n + 1).forEach((u, i) => {
+      const san = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san;
+      if (i > 0) out.push(san);
+    });
+  } catch {
+    /* 무시 */
+  }
+  return out.join(' ');
+}
+
 const ARROW_COLORS = ['rgba(11,122,104,0.9)', 'rgba(0,122,255,0.7)', 'rgba(175,82,222,0.6)'];
 
 type Side = 'w' | 'b';
@@ -229,6 +245,7 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
   };
 
   const shownAnalysis = analyses[shownFen];
+  const humanShown = !!human && human.fen === shownFen;
   const shownWhiteToMove = shownFen.split(' ')[1] === 'w';
   const lastPly = shownIndex > 0 ? graded[shownIndex - 1] : null;
   const myLast = graded.slice(0, shownIndex).reverse().find((p) => p.color === myColor) ?? null;
@@ -365,39 +382,55 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
           <section className="card">
             <div className="card-head">
               <h3>추천</h3>
+              {(showBest || humanShown) && <button className="plain" onClick={() => { setShowBest(false); setHuman(null); }}>숨기기</button>}
             </div>
-            <div className="row grow">
-              <button className={showBest ? 'tinted' : ''} onClick={() => { setShowBest(!showBest); setHuman(null); }}>
-                {showBest ? '추천 숨기기' : '최선의 수 3개'}
+            <div className="segmented full rec-tabs" role="tablist" aria-label="추천 종류">
+              <button role="tab" aria-selected={showBest} className={showBest ? 'on' : ''} onClick={() => { setShowBest(!showBest); setHuman(null); }}>
+                최선의 수
               </button>
-              <button className={human && human.fen === shownFen ? 'tinted' : ''} onClick={() => { setShowBest(false); void askHuman(); }} disabled={humanLoading}>
-                {humanLoading ? '묻는 중…' : `${myElo} 수준 사람이라면?`}
+              <button role="tab" aria-selected={humanShown} className={humanShown ? 'on' : ''} disabled={humanLoading}
+                onClick={() => { setShowBest(false); if (humanShown) setHuman(null); else void askHuman(); }}>
+                {humanLoading ? '묻는 중…' : `${myElo} 수준 사람이라면`}
               </button>
             </div>
             {showBest && shownAnalysis && (
-              <ol className="lines">
-                {shownAnalysis.lines.slice(0, 3).map((l, i) => (
-                  <li key={i}>
-                    <span className="dot" style={{ background: ARROW_COLORS[i] }} />
-                    <b>{uciToSan(shownFen, l.pv[0])}</b> <span className="muted">{formatScore(l, shownWhiteToMove)}</span>
-                  </li>
-                ))}
+              <ol className="rec" aria-label="엔진 추천 수">
+                {shownAnalysis.lines.slice(0, 3).map((l, i) => {
+                  const score = formatScore(l, shownWhiteToMove);
+                  const whiteUp = !score.startsWith('-') && score !== '#-';
+                  return (
+                    <li key={i}>
+                      <span className="rank" style={{ background: ARROW_COLORS[i] }}>{i + 1}</span>
+                      <span className="rec-san">{uciToSan(shownFen, l.pv[0])}</span>
+                      <span className="pv" title="이어지는 수순">{pvToSan(shownFen, l.pv, 3)}</span>
+                      <span className={`score ${whiteUp ? 'w' : 'b'}`} title="백 기준 점수(폰 1개 = 1.0)">{score}</span>
+                    </li>
+                  );
+                })}
               </ol>
             )}
-            {showBest && !shownAnalysis && <p className="muted" style={{ marginTop: 10 }}>분석 중…</p>}
-            {human && human.fen === shownFen && (
-              <ol className="lines">
-                {human.moves.map((m) => (
+            {showBest && !shownAnalysis && <p className="muted rec-note">분석 중…</p>}
+            {humanShown && human && (
+              <ol className="rec" aria-label="사람들이 많이 두는 수">
+                {human.moves.map((m, i) => (
                   <li key={m.uci}>
-                    <span className="dot" style={{ background: ARROW.human }} />
-                    <b>{uciToSan(shownFen, m.uci)}</b>
-                    <span className="muted">
-                      {human.from === 'book' ? `오프닝 데이터 ${(m.prob * 100).toFixed(0)}%` : `${(m.prob * 100).toFixed(0)}%가 이 수를 둬요`}
-                    </span>
+                    <span className="rank" style={{ background: ARROW.human }}>{i + 1}</span>
+                    <span className="rec-san">{uciToSan(shownFen, m.uci)}</span>
+                    <span className="bar" aria-hidden><i style={{ width: `${Math.round(m.prob * 100)}%` }} /></span>
+                    <span className="score w">{(m.prob * 100).toFixed(0)}%</span>
                   </li>
                 ))}
               </ol>
             )}
+            <p className="muted rec-note">
+              {showBest
+                ? '점수는 백 기준이에요. +1.0이면 백이 폰 1개만큼 유리해요. 회색 글씨는 그 뒤 이어지는 수순.'
+                : humanShown && human
+                  ? human.from === 'book'
+                    ? '오프닝 데이터에서 이 수순으로 이어지는 비율이에요.'
+                    : `${myElo} 수준 사람들이 이 국면에서 두는 비율(Maia2 예측)이에요.`
+                  : '고르면 보드에 화살표로도 보여요.'}
+            </p>
           </section>
 
           <section className="card">
