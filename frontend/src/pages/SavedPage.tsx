@@ -17,11 +17,13 @@ import {
 import { gradePlies, summarize, uciToArrow, uciToSan, type GradedPly, type Ply } from '../lib/game';
 import { getEngine, type Analysis } from '../lib/engine';
 import { GRADE_INFO } from '../lib/grading';
-import { EvalBar } from '../components/EvalBar';
-import { MoveList } from '../components/MoveList';
+import { EvalBar, EvalPill } from '../components/EvalBar';
+import { GradeBadge, MoveList } from '../components/MoveList';
+import { ARROW, BackButton, HL, Icon, Prompt, boardTheme } from '../components/ui';
 
 type Props = {
   refreshKey: number;
+  onPlay: () => void;
   onContinue: (plies: Ply[], myColor: 'w' | 'b', aiElo: number | null) => void;
 };
 
@@ -34,7 +36,7 @@ function myResult(g: SavedGame) {
 
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|]/g, '_');
 
-export function SavedPage({ refreshKey, onContinue }: Props) {
+export function SavedPage({ refreshKey, onPlay, onContinue }: Props) {
   const [games, setGames] = useState<SavedGame[] | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -65,60 +67,69 @@ export function SavedPage({ refreshKey, onContinue }: Props) {
     void reload();
   };
 
-  const exportAll = () => downloadText(`체스학습AI_대국_${today()}.pgn`, games.map((g) => g.pgn).join('\n'));
+  const exportAll = () => downloadText(`OnlyMyChess_대국_${today()}.pgn`, games.map((g) => g.pgn).join('\n'));
 
   return (
     <div className="saved">
-      <div className="saved-head">
-        <h2>저장한 대국</h2>
+      <div className="head-actions">
+        <div>
+          <h1 className="large-title">저장한 대국</h1>
+          <p className="page-sub" style={{ marginBottom: 0 }}>이 브라우저에만 저장돼요. 가끔 PGN으로 내보내 두세요.</p>
+        </div>
         <div className="row">
-          <button onClick={() => setImporting(!importing)}>PGN 가져오기</button>
-          <button onClick={exportAll} disabled={!games.length}>모두 PGN으로 내보내기</button>
+          <button className={importing ? 'tinted' : ''} onClick={() => setImporting(!importing)}>PGN 가져오기</button>
+          <button onClick={exportAll} disabled={!games.length}>모두 내보내기</button>
         </div>
       </div>
-      <p className="muted">대국은 이 브라우저에만 저장됩니다. 브라우저 데이터를 지우면 사라지니 가끔 PGN으로 내보내 두세요.</p>
 
+      <div style={{ height: 18 }} />
       {importing && <ImportBox onDone={() => { setImporting(false); void reload(); }} />}
 
-      {!games.length && <p className="placeholder">아직 저장한 대국이 없습니다. AI 대국 탭에서 대국을 저장해 보세요.</p>}
-
-      <div className="game-list">
-        {games.map((g) => {
-          const r = myResult(g);
-          return (
-            <div key={g.id} className="game-card">
-              <div className="game-main">
-                {editing === g.id ? (
-                  <div className="row">
-                    <input className="title-input" value={editTitle} autoFocus onChange={(e) => setEditTitle(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && rename(g)} />
-                    <button onClick={() => rename(g)}>확인</button>
-                    <button onClick={() => setEditing(null)}>취소</button>
+      {!games.length ? (
+        <div className="card empty">
+          <b>아직 저장한 대국이 없어요</b>
+          <span className="muted">AI와 한 판 두고 저장하면, 여기서 수마다 다시 보며 복기할 수 있어요.</span>
+          <div><button className="primary" onClick={onPlay}>AI와 대국하기</button></div>
+        </div>
+      ) : (
+        <div className="group">
+          {games.map((g) => {
+            const r = myResult(g);
+            return (
+              <div key={g.id} className="game-row">
+                <div className="grow">
+                  {editing === g.id ? (
+                    <div className="row">
+                      <input className="text" style={{ flex: 1 }} value={editTitle} autoFocus aria-label="새 이름"
+                        onChange={(e) => setEditTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && rename(g)} />
+                      <button className="primary" onClick={() => rename(g)}>확인</button>
+                      <button onClick={() => setEditing(null)}>취소</button>
+                    </div>
+                  ) : (
+                    <div className="game-title">{g.title}</div>
+                  )}
+                  <div className="game-meta">
+                    {g.createdAt.slice(0, 10)} · {g.myColor === 'white' ? '백' : '흑'}으로 둠 · 상대{' '}
+                    {g.opponent.type === 'maia2' ? `Maia2 ${g.opponent.elo}` : '가져온 대국'} · {Math.ceil(g.moves.length / 2)}수
                   </div>
-                ) : (
-                  <b className="game-title">{g.title}</b>
-                )}
-                <span className="muted">
-                  {g.createdAt.slice(0, 10)} · {g.myColor === 'white' ? '백' : '흑'} · 상대{' '}
-                  {g.opponent.type === 'maia2' ? `Maia2 ${g.opponent.elo}` : '(가져온 대국)'} · {Math.ceil(g.moves.length / 2)}수
-                </span>
-                <span className="game-stats">
-                  <span className={`result ${r.cls}`}>{r.text}</span>
-                  {g.summary.accuracy !== null && <span>정확도 {g.summary.accuracy.toFixed(0)}%</span>}
-                  <span style={{ color: GRADE_INFO.mistake.color }}>실수 {g.summary.mistake}</span>
-                  <span style={{ color: GRADE_INFO.blunder.color }}>블런더 {g.summary.blunder}</span>
-                </span>
+                  <div className="game-stats">
+                    <span className={`result ${r.cls}`}>{r.text}</span>
+                    {g.summary.accuracy !== null && <span>정확도 <b>{g.summary.accuracy.toFixed(0)}%</b></span>}
+                    {g.summary.mistake > 0 && <span><GradeBadge grade="mistake" /> {g.summary.mistake}</span>}
+                    {g.summary.blunder > 0 && <span><GradeBadge grade="blunder" /> {g.summary.blunder}</span>}
+                  </div>
+                </div>
+                <div className="game-actions">
+                  <button className="primary" onClick={() => setOpenId(g.id)}>다시보기</button>
+                  <button onClick={() => { setEditing(g.id); setEditTitle(g.title); }}>이름 바꾸기</button>
+                  <button onClick={() => downloadText(`${safeName(g.title)}.pgn`, g.pgn)}>PGN</button>
+                  <button className="danger" onClick={() => remove(g)}>삭제</button>
+                </div>
               </div>
-              <div className="row">
-                <button className="primary" onClick={() => setOpenId(g.id)}>다시보기</button>
-                <button onClick={() => { setEditing(g.id); setEditTitle(g.title); }}>이름 바꾸기</button>
-                <button onClick={() => downloadText(`${safeName(g.title)}.pgn`, g.pgn)}>PGN</button>
-                <button onClick={() => remove(g)}>삭제</button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -157,12 +168,17 @@ function Replay({ game, onBack, onContinue }: { game: SavedGame; onBack: () => v
 
   const cur = idx > 0 ? graded[idx - 1] : null; // 방금 둔 수
   const next = idx < n ? graded[idx] : null; // 이 국면에서 실제로 둔 다음 수(최선의 수 정보 포함)
-  const arrows = next?.bestUci ? [uciToArrow(next.bestUci, 'rgba(46,158,79,0.75)')] : [];
+  const arrows = next?.bestUci ? [uciToArrow(next.bestUci, ARROW.best)] : [];
   const squareStyles: Record<string, React.CSSProperties> = {};
   if (cur) {
-    const c = cur.grade ? GRADE_INFO[cur.grade].color + '66' : 'rgba(255,215,0,0.4)';
-    squareStyles[cur.uci.slice(0, 2)] = { background: c };
-    squareStyles[cur.uci.slice(2, 4)] = { background: c };
+    if (cur.grade) {
+      const c = { background: GRADE_INFO[cur.grade].color + '73' };
+      squareStyles[cur.uci.slice(0, 2)] = c;
+      squareStyles[cur.uci.slice(2, 4)] = c;
+    } else {
+      squareStyles[cur.uci.slice(0, 2)] = HL.from;
+      squareStyles[cur.uci.slice(2, 4)] = HL.to;
+    }
   }
 
   // F6 복기: 내 수 중 실수·블런더 목록
@@ -172,98 +188,105 @@ function Replay({ game, onBack, onContinue }: { game: SavedGame; onBack: () => v
   const moveLabel = (i: number) => `${Math.floor(i / 2) + 1}${graded[i].color === 'w' ? '.' : '...'} ${graded[i].san}`;
   const r = myResult(game);
 
+  const prompt = !cur ? (
+    <Prompt title="시작 국면" sub="→ 키나 아래 버튼으로 한 수씩 넘겨 보세요." end={<EvalPill whitePct={whitePct} />} />
+  ) : (
+    <Prompt
+      side={cur.color}
+      tone={cur.color !== my ? undefined : cur.grade === 'mistake' || cur.grade === 'blunder' ? 'bad' : cur.grade === 'best' ? 'good' : undefined}
+      title={`${cur.color === my ? '내 수' : '상대 수'} ${moveLabel(idx - 1)}${cur.grade ? ` · ${GRADE_INFO[cur.grade].label}` : ''}`}
+      sub={
+        cur.bestUci && cur.bestUci !== cur.uci && cur.grade !== 'best'
+          ? `최선은 ${uciToSan(cur.fenBefore, cur.bestUci)}이었어요`
+          : cur.winBefore !== null && cur.winAfter !== null
+            ? `승률 ${cur.winBefore.toFixed(0)}% → ${cur.winAfter.toFixed(0)}%`
+            : undefined
+      }
+      end={<EvalPill whitePct={whitePct} />}
+    />
+  );
+
   return (
-    <div className="play">
-      <div className="board-area">
-        <EvalBar whitePct={whitePct} flipped={my === 'b'} />
-        <div className="board">
-          <Chessboard
-            options={{
-              id: 'replay',
-              position: fen,
-              boardOrientation: my === 'w' ? 'white' : 'black',
-              arrows,
-              squareStyles,
-              allowDragging: false,
-            }}
-          />
-        </div>
+    <div>
+      <div className="page-head">
+        <BackButton label="저장한 대국" onClick={onBack} />
+        <h2>{game.title}</h2>
+        <p className="muted">{game.createdAt.slice(0, 10)} · <span className={`result ${r.cls}`}>{r.text}</span></p>
       </div>
-      <aside className="side">
-        <section className="card">
-          <button className="link" onClick={onBack}>← 저장한 대국 목록</button>
-          <h3 style={{ marginTop: 8 }}>{game.title}</h3>
-          <p className="muted">
-            {game.createdAt.slice(0, 10)} · <span className={`result ${r.cls}`}>{r.text}</span>
-          </p>
-        </section>
-
-        <section className="card">
-          <h3>복기 요약</h3>
-          <p>
-            내 정확도 <b>{game.summary.accuracy !== null ? `${game.summary.accuracy.toFixed(0)}%` : '-'}</b> · 부정확{' '}
-            {game.summary.inaccuracy} · 실수 {game.summary.mistake} · 블런더 {game.summary.blunder}
-          </p>
-          {bad.length ? (
-            <>
-              <p className="muted">아쉬웠던 수(누르면 그 수를 두기 직전 국면으로 갑니다)</p>
-              <div className="chips">
-                {bad.map(({ g, i }) => (
-                  <button key={i} className="chip" style={{ borderColor: GRADE_INFO[g.grade!].color }} onClick={() => setIdx(i)}>
-                    {moveLabel(i)}{g.grade === 'blunder' ? '??' : g.grade === 'mistake' ? '?' : '?!'}
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : (
-            <p className="muted">큰 실수 없이 두었습니다. 👍</p>
-          )}
-        </section>
-
-        <section className="card">
-          <h3>{idx === 0 ? '시작 국면' : `${moveLabel(idx - 1)}`}</h3>
-          {cur?.grade && (
-            <p>
-              <span className="grade" style={{ background: GRADE_INFO[cur.grade].color }}>
-                {GRADE_INFO[cur.grade].symbol} {GRADE_INFO[cur.grade].label}
-              </span>{' '}
-              {cur.winBefore !== null && cur.winAfter !== null && (
-                <span className="muted">
-                  {cur.color === 'w' ? '백' : '흑'} 승률 {cur.winBefore.toFixed(0)}% → {cur.winAfter.toFixed(0)}%
-                </span>
-              )}
-            </p>
-          )}
-          {cur?.bestUci && cur.bestUci !== cur.uci && cur.grade !== 'best' && (
-            <p>이 수 대신 <b>{uciToSan(cur.fenBefore, cur.bestUci)}</b>이(가) 최선이었습니다.</p>
-          )}
-          {next?.bestUci && (
-            <p className="muted">
-              초록 화살표: 이 국면의 최선의 수 <b>{uciToSan(next.fenBefore, next.bestUci)}</b>
-              {next.bestUci !== next.uci && ` (실제로 둔 수: ${next.san})`}
-            </p>
-          )}
-          <div className="row">
-            <button onClick={() => setIdx(0)}>⏮</button>
-            <button onClick={() => setIdx(Math.max(0, idx - 1))}>◀</button>
-            <button onClick={() => setIdx(Math.min(n, idx + 1))}>▶</button>
-            <button onClick={() => setIdx(n)}>⏭</button>
+      <div className="stage">
+        <div className="board-col">
+          <div className="board-wrap">
+            <EvalBar whitePct={whitePct} flipped={my === 'b'} />
+            <div className="board">
+              <Chessboard
+                options={{
+                  ...boardTheme,
+                  id: 'replay',
+                  position: fen,
+                  boardOrientation: my === 'w' ? 'white' : 'black',
+                  arrows,
+                  squareStyles,
+                  allowDragging: false,
+                }}
+              />
+            </div>
           </div>
-          <div className="row">
-            <button
-              className="primary"
-              onClick={() => onContinue(plies.slice(0, idx), my, game.opponent.type === 'maia2' ? game.opponent.elo : null)}
-            >
-              여기서부터 다시 두기
+          {prompt}
+          <div className="controls">
+            <button onClick={() => setIdx(0)} aria-label="처음"><Icon.first /></button>
+            <button onClick={() => setIdx(Math.max(0, idx - 1))} aria-label="이전 수"><Icon.prev /></button>
+            <button onClick={() => setIdx(Math.min(n, idx + 1))} aria-label="다음 수"><Icon.next /></button>
+            <button onClick={() => setIdx(n)} aria-label="끝"><Icon.last /></button>
+          </div>
+        </div>
+
+        <aside className="side">
+          <section className="card">
+            <h3>복기 요약</h3>
+            <div className="summary-line" style={{ marginTop: 0 }}>
+              <span>내 정확도 <b>{game.summary.accuracy !== null ? `${game.summary.accuracy.toFixed(0)}%` : '-'}</b></span>
+              <span>부정확 <b>{game.summary.inaccuracy}</b></span>
+              <span>실수 <b>{game.summary.mistake}</b></span>
+              <span>블런더 <b>{game.summary.blunder}</b></span>
+            </div>
+            {bad.length ? (
+              <>
+                <p className="muted small" style={{ marginTop: 12 }}>아쉬웠던 수 · 누르면 그 수를 두기 직전으로 가요</p>
+                <div className="chips wrap" style={{ marginTop: 6 }}>
+                  {bad.map(({ g, i }) => (
+                    <button key={i} className="chip" onClick={() => setIdx(i)}>
+                      {moveLabel(i)} <GradeBadge grade={g.grade!} />
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p className="muted" style={{ marginTop: 10 }}>큰 실수 없이 두었어요.</p>
+            )}
+          </section>
+
+          <section className="card">
+            <h3>이 국면에서</h3>
+            {next?.bestUci ? (
+              <p className="desc" style={{ marginTop: 0 }}>
+                초록 화살표가 최선의 수 <b>{uciToSan(next.fenBefore, next.bestUci)}</b>예요.
+                {next.bestUci !== next.uci && ` 실제로는 ${next.san}을(를) 두었어요.`}
+              </p>
+            ) : (
+              <p className="muted">대국의 마지막 국면이에요.</p>
+            )}
+            <button className="primary big" style={{ marginTop: 14 }}
+              onClick={() => onContinue(plies.slice(0, idx), my, game.opponent.type === 'maia2' ? game.opponent.elo : null)}>
+              여기서부터 AI와 다시 두기
             </button>
-          </div>
-        </section>
+          </section>
 
-        <section className="card">
-          <h3>기보</h3>
-          <MoveList plies={graded} current={idx} onSelect={setIdx} />
-        </section>
-      </aside>
+          <section className="card">
+            <h3>기보</h3>
+            <MoveList plies={graded} current={idx} onSelect={setIdx} />
+          </section>
+        </aside>
+      </div>
     </div>
   );
 }
@@ -283,7 +306,7 @@ function ImportBox({ onDone }: { onDone: () => void }) {
       parsed = parsePgn(text);
       if (!parsed.moves.length) throw new Error('수가 없습니다');
     } catch {
-      setErr('PGN을 읽지 못했습니다. 형식을 확인해 주세요.');
+      setErr('PGN을 읽지 못했어요. "1. e4 e5 2. Nf3 …" 형식인지 확인해 주세요.');
       return;
     }
     const plies = toPlies(parsed.moves);
@@ -312,15 +335,17 @@ function ImportBox({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <div className="card import">
+    <div className="card" style={{ marginBottom: 18 }}>
       <h3>PGN 가져오기</h3>
+      <p className="muted small" style={{ marginBottom: 10 }}>다른 사이트에서 둔 대국도 붙여 넣으면 수마다 평가해서 저장해요.</p>
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder={'[Event "내 대국"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 ...'}
         rows={6}
+        aria-label="PGN"
       />
-      <div className="row">
+      <div className="row" style={{ marginTop: 10 }}>
         <label className="inline">
           나는
           <select value={color} onChange={(e) => setColor(e.target.value as 'w' | 'b')}>
@@ -332,7 +357,7 @@ function ImportBox({ onDone }: { onDone: () => void }) {
           분석하고 저장
         </button>
       </div>
-      {progress && <p className="muted">{progress}</p>}
+      {progress && <p className="muted" style={{ marginTop: 8 }}>{progress}</p>}
       {err && <p className="warn">{err}</p>}
     </div>
   );

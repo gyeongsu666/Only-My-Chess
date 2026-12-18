@@ -5,12 +5,15 @@ import { Chessboard } from 'react-chessboard';
 import { Chess } from 'chess.js';
 import { recordResult, getProgress, TOPIC_KO, type Puzzle } from '../lib/puzzles';
 import { uciToArrow, uciToSan } from '../lib/game';
+import { ARROW, BackButton, HL, Icon, Prompt, boardTheme } from './ui';
 
 type Status = 'loading' | 'playing' | 'wrong' | 'solved' | 'shown';
 
 type Props = {
   puzzles: Puzzle[];
+  backLabel: string;
   title: string;
+  subtitle: string;
   tip?: string;
   onBack: () => void;
 };
@@ -21,7 +24,7 @@ function applyUci(fen: string, uci: string): string {
   return c.fen();
 }
 
-export function PuzzleRunner({ puzzles, title, tip, onBack }: Props) {
+export function PuzzleRunner({ puzzles, backLabel, title, subtitle, tip, onBack }: Props) {
   const [index, setIndex] = useState(0);
   const [fen, setFen] = useState(puzzles[0]?.fen ?? '');
   const [step, setStep] = useState(0);
@@ -119,15 +122,13 @@ export function PuzzleRunner({ puzzles, title, tip, onBack }: Props) {
   const go = (d: number) => setIndex((i) => Math.min(puzzles.length - 1, Math.max(0, i + d)));
 
   const expected = puzzle?.moves[step];
-  const arrows = status !== 'shown' && hint >= 2 && expected ? [uciToArrow(expected, 'rgba(46,158,79,0.8)')] : [];
+  const arrows = status !== 'shown' && hint >= 2 && expected ? [uciToArrow(expected, ARROW.hint)] : [];
   const squareStyles: Record<string, React.CSSProperties> = {};
   if (lastMove) {
-    squareStyles[lastMove.slice(0, 2)] = { background: 'rgba(255,215,0,0.35)' };
-    squareStyles[lastMove.slice(2, 4)] = { background: 'rgba(255,215,0,0.45)' };
+    squareStyles[lastMove.slice(0, 2)] = HL.from;
+    squareStyles[lastMove.slice(2, 4)] = HL.to;
   }
-  if (hint >= 1 && expected && status !== 'shown') {
-    squareStyles[expected.slice(0, 2)] = { background: 'rgba(46,158,79,0.55)' };
-  }
+  if (hint >= 1 && expected && status !== 'shown') squareStyles[expected.slice(0, 2)] = HL.hint;
 
   const progress = getProgress();
   const solvedCount = puzzles.filter((p) => progress[p.id]?.solved).length;
@@ -135,79 +136,105 @@ export function PuzzleRunner({ puzzles, title, tip, onBack }: Props) {
 
   if (!puzzle) return <p className="muted">이 조건에 맞는 퍼즐이 없습니다.</p>;
 
+  const done = status === 'solved' || status === 'shown';
+  const side = myColor === 'w' ? '백' : '흑';
+  // 주제 태그는 답의 단서가 되므로 풀고 난 뒤(또는 힌트를 쓴 뒤)에만 보여 준다.
+  const themes = puzzle.themes.filter((t) => TOPIC_KO[t]);
+  const showThemes = done || hint >= 1;
+  const solution = done
+    ? puzzle.moves.slice(1).map((m, i, arr) => {
+        let f = applyUci(puzzle.fen, puzzle.moves[0]);
+        for (const prev of arr.slice(0, i)) f = applyUci(f, prev);
+        return uciToSan(f, m);
+      }).join('  ')
+    : '';
+
+  const prompt =
+    status === 'loading' ? (
+      <Prompt side={myColor === 'w' ? 'b' : 'w'} title="상대가 수를 둡니다" sub="잠시만요…" />
+    ) : status === 'playing' ? (
+      <Prompt side={myColor} title={step > 1 ? '좋아요, 계속하세요' : `${side} 차례예요`} sub={`${side}의 가장 좋은 수를 찾아보세요.`} />
+    ) : status === 'wrong' ? (
+      <Prompt side={myColor} tone="bad" title="그 수는 아니에요" sub="다시 생각해 보거나 힌트를 써 보세요." />
+    ) : status === 'solved' ? (
+      <Prompt
+        tone="good"
+        title={mistakes === 0 && hint === 0 ? '정답! 한 번에 풀었어요' : '정답이에요'}
+        sub={`푼 문제 ${solvedCount} / ${puzzles.length}`}
+        end={index < puzzles.length - 1 && <button className="primary" onClick={() => go(1)}>다음 문제</button>}
+      />
+    ) : (
+      <Prompt title="정답 수순을 보여 드렸어요" sub="처음부터 다시 풀어 볼 수 있어요." end={index < puzzles.length - 1 && <button className="primary" onClick={() => go(1)}>다음 문제</button>} />
+    );
+
   return (
-    <div className="play">
-      <div className="board">
-        <Chessboard
-          options={{
-            id: 'puzzle',
-            position: fen,
-            boardOrientation: myColor === 'w' ? 'white' : 'black',
-            arrows,
-            squareStyles,
-            allowDragging: status === 'playing' || status === 'wrong',
-            canDragPiece: ({ piece }) => piece.pieceType[0] === myColor,
-            onPieceDrop: ({ sourceSquare, targetSquare }) => (targetSquare ? onDrop(sourceSquare, targetSquare) : false),
-          }}
-        />
+    <div>
+      <div className="page-head">
+        <BackButton label={backLabel} onClick={onBack} />
+        <h2>{title}</h2>
+        <p className="muted">{subtitle} · {index + 1}번째 문제 / {puzzles.length} · 난이도 {puzzle.rating}</p>
       </div>
-      <aside className="side">
-        <section className="card">
-          <button className="link" onClick={onBack}>← 목록으로</button>
-          <h3 style={{ marginTop: 8 }}>{title}</h3>
-          {tip && <p className="muted">{tip}</p>}
-          <p className="muted">
-            {index + 1} / {puzzles.length}번 · 난이도 {puzzle.rating} · 푼 문제 {solvedCount}개
-          </p>
-          <div className="chips">
-            {puzzle.themes.filter((t) => TOPIC_KO[t]).map((t) => (
-              <span key={t} className="chip small">{TOPIC_KO[t].label}</span>
-            ))}
+      <div className="stage">
+        <div className="board-col">
+          <div className="board-wrap">
+            <div className="board">
+              <Chessboard
+                options={{
+                  ...boardTheme,
+                  id: 'puzzle',
+                  position: fen,
+                  boardOrientation: myColor === 'w' ? 'white' : 'black',
+                  arrows,
+                  squareStyles,
+                  allowDragging: status === 'playing' || status === 'wrong',
+                  canDragPiece: ({ piece }) => piece.pieceType[0] === myColor,
+                  onPieceDrop: ({ sourceSquare, targetSquare }) => (targetSquare ? onDrop(sourceSquare, targetSquare) : false),
+                }}
+              />
+            </div>
           </div>
-        </section>
+          {prompt}
+          <div className="controls">
+            <button onClick={() => setHint(Math.min(2, hint + 1))} disabled={status !== 'playing' && status !== 'wrong' || hint >= 2}>
+              <Icon.bulb />{hint === 0 ? '힌트' : hint === 1 ? '힌트 더 보기' : '힌트 다 씀'}
+            </button>
+            <button onClick={showSolution} disabled={done || status === 'loading'}>
+              <Icon.eye />정답 보기
+            </button>
+            <button onClick={() => start(puzzle)} aria-label="처음부터">
+              <Icon.retry />다시
+            </button>
+          </div>
+        </div>
 
-        <section className={`card status-${status}`}>
-          {status === 'loading' && <span>상대가 수를 둡니다…</span>}
-          {status === 'playing' && (
-            <span>
-              <b>{myColor === 'w' ? '백' : '흑'}</b> 차례입니다. 가장 좋은 수를 찾아보세요.
-              {step > 1 && ' 좋아요, 계속하세요!'}
-            </span>
+        <aside className="side">
+          <section className="card">
+            <div className="card-head">
+              <h3>문제 {index + 1}</h3>
+              <span className="muted small">푼 문제 {solvedCount} / {puzzles.length}</span>
+            </div>
+            {hint === 1 && status !== 'shown' && <p className="muted">초록색 칸의 기물을 움직여 보세요.</p>}
+            {hint === 2 && status !== 'shown' && <p className="muted">초록 화살표가 정답 수예요.</p>}
+            {showThemes && themes.length > 0 && (
+              <div className="chips wrap" style={{ marginTop: 8 }}>
+                {themes.map((t) => <span key={t} className="tag">{TOPIC_KO[t].label}</span>)}
+              </div>
+            )}
+            {done && <p className="pgn" style={{ marginTop: 10 }}>정답 수순 {solution}</p>}
+            {!showThemes && <p className="muted">주제 태그는 풀고 나면 보여요.</p>}
+            <div className="row grow" style={{ marginTop: 14 }}>
+              <button onClick={() => go(-1)} disabled={index === 0}>이전 문제</button>
+              <button className="tinted" onClick={() => go(1)} disabled={index === puzzles.length - 1}>다음 문제</button>
+            </div>
+          </section>
+          {tip && (
+            <section className="card">
+              <h3>이 주제의 요령</h3>
+              <p className="desc" style={{ marginTop: 0 }}>{tip}</p>
+            </section>
           )}
-          {status === 'wrong' && <span>그 수는 아닙니다. 다시 생각해 보세요. (힌트를 써도 좋아요)</span>}
-          {status === 'solved' && (
-            <span>🎉 정답입니다!{mistakes === 0 && hint === 0 ? ' 한 번에 풀었어요.' : ''}</span>
-          )}
-          {status === 'shown' && <span>정답 수순을 보여 드렸습니다.</span>}
-        </section>
-
-        <section className="card">
-          <div className="row">
-            <button onClick={() => setHint(Math.min(2, hint + 1))} disabled={status !== 'playing' && status !== 'wrong'}>
-              {hint === 0 ? '힌트 1: 움직일 기물' : hint === 1 ? '힌트 2: 정답 화살표' : '힌트 모두 사용'}
-            </button>
-            <button onClick={showSolution} disabled={status === 'solved' || status === 'shown' || status === 'loading'}>
-              정답 보기
-            </button>
-            <button onClick={() => start(puzzle)}>처음부터</button>
-          </div>
-          {(status === 'solved' || status === 'shown') && (
-            <p className="muted" style={{ marginTop: 8 }}>
-              정답 수순: {puzzle.moves.slice(1).map((m, i, arr) => {
-                let f = applyUci(puzzle.fen, puzzle.moves[0]);
-                for (const prev of arr.slice(0, i)) f = applyUci(f, prev);
-                return uciToSan(f, m);
-              }).join(' ')}
-            </p>
-          )}
-          <div className="row">
-            <button onClick={() => go(-1)} disabled={index === 0}>← 이전 문제</button>
-            <button className="primary" onClick={() => go(1)} disabled={index === puzzles.length - 1}>
-              다음 문제 →
-            </button>
-          </div>
-        </section>
-      </aside>
+        </aside>
+      </div>
     </div>
   );
 }

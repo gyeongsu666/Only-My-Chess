@@ -3,12 +3,13 @@ import type { EngineLine } from './engine';
 
 export type Grade = 'best' | 'good' | 'inaccuracy' | 'mistake' | 'blunder';
 
-export const GRADE_INFO: Record<Grade, { label: string; color: string; symbol: string }> = {
-  best: { label: '최선의 수', color: '#2e9e4f', symbol: '★' },
-  good: { label: '좋은 수', color: '#7cb342', symbol: '✓' },
-  inaccuracy: { label: '부정확한 수', color: '#e6b800', symbol: '?!' },
-  mistake: { label: '실수', color: '#f08c00', symbol: '?' },
-  blunder: { label: '블런더', color: '#d63031', symbol: '??' },
+// color = 배경색(애플 시스템 색 계열), ink = 그 위 글자색
+export const GRADE_INFO: Record<Grade, { label: string; color: string; ink: string; symbol: string }> = {
+  best: { label: '최선의 수', color: '#34c759', ink: '#ffffff', symbol: '★' },
+  good: { label: '좋은 수', color: '#8bc34a', ink: '#ffffff', symbol: '✓' },
+  inaccuracy: { label: '부정확한 수', color: '#ffcc00', ink: '#3d2f00', symbol: '?!' },
+  mistake: { label: '실수', color: '#ff9500', ink: '#ffffff', symbol: '?' },
+  blunder: { label: '블런더', color: '#ff3b30', ink: '#ffffff', symbol: '??' },
 };
 
 /** 센티폰 → 승률(0~100). 둘 차례 기준. */

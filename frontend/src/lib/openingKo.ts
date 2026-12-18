@@ -1,0 +1,82 @@
+// 오프닝 계열 이름 → 한국어(국내 체스 커뮤니티에서 흔히 쓰는 음역). 변형 이름은 영어 그대로 보조로 보여 준다.
+const FAMILY: Record<string, string> = {
+  'Sicilian Defense': '시칠리안 디펜스',
+  'Ruy Lopez': '루이 로페즈',
+  'French Defense': '프렌치 디펜스',
+  'Italian Game': '이탈리안 게임',
+  "Queen's Gambit Declined": '퀸즈 갬빗 거절',
+  "Queen's Gambit Accepted": '퀸즈 갬빗 수락',
+  "Queen's Gambit": '퀸즈 갬빗',
+  'English Opening': '잉글리시 오프닝',
+  "King's Gambit Accepted": '킹즈 갬빗 수락',
+  "King's Gambit Declined": '킹즈 갬빗 거절',
+  "King's Gambit": '킹즈 갬빗',
+  "King's Indian Defense": '킹즈 인디언 디펜스',
+  "King's Indian Attack": '킹즈 인디언 어택',
+  'Caro-Kann Defense': '카로칸 디펜스',
+  'Nimzo-Indian Defense': '님조 인디언 디펜스',
+  "Queen's Pawn Game": '퀸즈 폰 게임',
+  "King's Pawn Game": '킹즈 폰 게임',
+  "King's Pawn Opening": '킹즈 폰 오프닝',
+  "King's Knight Opening": '킹즈 나이트 오프닝',
+  'Dutch Defense': '더치 디펜스',
+  'Semi-Slav Defense': '세미 슬라브 디펜스',
+  'Slav Defense': '슬라브 디펜스',
+  'Benoni Defense': '베노니 디펜스',
+  'Grünfeld Defense': '그륀펠트 디펜스',
+  'Neo-Grünfeld Defense': '네오 그륀펠트 디펜스',
+  'Alekhine Defense': '알레힌 디펜스',
+  'Scotch Game': '스카치 게임',
+  "Queen's Indian Defense": '퀸즈 인디언 디펜스',
+  'Indian Defense': '인디언 디펜스',
+  "Petrov's Defense": '페트로프 디펜스',
+  'Four Knights Game': '포 나이츠 게임',
+  'Three Knights Opening': '스리 나이츠 오프닝',
+  'Zukertort Opening': '추커토르트 오프닝',
+  'Scandinavian Defense': '스칸디나비안 디펜스',
+  'Philidor Defense': '필리도르 디펜스',
+  'Nimzowitsch Defense': '님조비치 디펜스',
+  "Bishop's Opening": '비숍스 오프닝',
+  'Vienna Game': '비엔나 게임',
+  'Modern Defense': '모던 디펜스',
+  'Pirc Defense': '피르츠 디펜스',
+  'Réti Opening': '레티 오프닝',
+  'Catalan Opening': '카탈란 오프닝',
+  'Bird Opening': '버드 오프닝',
+  'Tarrasch Defense': '타라쉬 디펜스',
+  'Polish Opening': '폴리시 오프닝',
+  'Bogo-Indian Defense': '보고 인디언 디펜스',
+  'Old Indian Defense': '올드 인디언 디펜스',
+  'Grob Opening': '그롭 오프닝',
+  'Hungarian Opening': '헝가리안 오프닝',
+  'Nimzo-Larsen Attack': '님조 라르센 어택',
+  'Center Game': '센터 게임',
+  'Blackmar-Diemer Gambit': '블랙마 디머 갬빗',
+  'Latvian Gambit': '라트비안 갬빗',
+  'Ponziani Opening': '폰치아니 오프닝',
+  'Trompowsky Attack': '트롬포프스키 어택',
+  'Benko Gambit': '벤코 갬빗',
+  'Englund Gambit': '잉글룬드 갬빗',
+  'Owen Defense': '오언 디펜스',
+  'Torre Attack': '토레 어택',
+  'Danish Gambit': '데니시 갬빗',
+  'London System': '런던 시스템',
+  'Colle System': '콜레 시스템',
+  'Elephant Gambit': '엘리펀트 갬빗',
+  'Hippopotamus Defense': '히포포타무스 디펜스',
+  'Bongcloud Attack': '봉클라우드 어택',
+  'Rapport-Jobava System': '라포트 조바바 시스템',
+  'Van Geet Opening': '반 헤이트 오프닝',
+};
+
+/** "French Defense: Knight Variation" → { ko: "프렌치 디펜스", en: "French Defense: Knight Variation" } */
+export function openingKo(name: string): { ko: string; en: string } {
+  const family = name.split(':')[0].replace(/,.*$/, '').trim();
+  // 정확히 일치하는 계열이 없으면 "Accepted/Declined"를 뗀 이름으로 한 번 더 찾는다.
+  const ko =
+    FAMILY[family] ??
+    (FAMILY[family.replace(/ (Accepted|Declined)$/, '')]
+      ? FAMILY[family.replace(/ (Accepted|Declined)$/, '')] + (family.endsWith('Accepted') ? ' 수락' : ' 거절')
+      : family);
+  return { ko, en: name };
+}

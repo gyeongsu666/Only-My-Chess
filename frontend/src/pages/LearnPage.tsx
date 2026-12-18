@@ -5,6 +5,7 @@ import {
   PHASES,
   TOPIC_KO,
   countProgress,
+  getProgress,
   loadCurated,
   loadPhase,
   type CuratedOpening,
@@ -14,6 +15,7 @@ import {
 } from '../lib/puzzles';
 import { PuzzleRunner } from '../components/PuzzleRunner';
 import { OpeningLesson } from '../components/OpeningLesson';
+import { BackButton, Icon } from '../components/ui';
 
 type View =
   | { kind: 'home' }
@@ -22,31 +24,65 @@ type View =
   | { kind: 'openings' }
   | { kind: 'opening'; index: number };
 
-export function LearnPage() {
-  const [view, setView] = useState<View>({ kind: 'home' });
+// 단계별 아이콘과 색(애플 시스템 색 계열)
+const PHASE_LOOK: Record<Phase, { icon: () => React.ReactElement; color: string }> = {
+  opening: { icon: Icon.bolt, color: '#ff9500' },
+  middlegame: { icon: Icon.swords, color: '#5856d6' },
+  endgame: { icon: Icon.flag, color: '#ff2d55' },
+};
 
-  if (view.kind === 'phase' || view.kind === 'puzzles') return <PhaseView view={view} setView={setView} />;
-  if (view.kind === 'openings' || view.kind === 'opening') return <OpeningsView view={view} setView={setView} />;
+export function LearnPage({ onPlay }: { onPlay: () => void }) {
+  const [view, setView] = useState<View>({ kind: 'home' });
+  const go = (v: View) => {
+    setView(v);
+    window.scrollTo({ top: 0 });
+  };
+
+  if (view.kind === 'phase' || view.kind === 'puzzles') return <PhaseView view={view} setView={go} />;
+  if (view.kind === 'openings' || view.kind === 'opening') return <OpeningsView view={view} setView={go} />;
+
+  const progress = Object.values(getProgress());
+  const solved = progress.filter((p) => p.solved).length;
+  const firstTry = progress.filter((p) => p.solved && p.firstTry).length;
 
   return (
     <div className="learn-home">
-      <h2>무엇을 배워 볼까요?</h2>
-      <div className="grid">
-        <button className="tile" onClick={() => setView({ kind: 'openings' })}>
-          <span className="tile-icon">📖</span>
+      <h1 className="large-title">학습</h1>
+      <p className="page-sub">오프닝 수순을 따라 두고, 단계별 퍼즐로 전술 감각을 익혀 보세요.</p>
+
+      <section className="home-hero">
+        <div>
+          <h2>배운 걸 실전에서 써 볼까요?</h2>
+          <p>내 수준에 맞춘 AI와 두면서 수마다 평가와 추천을 받아요.</p>
+          <div className="stats">
+            <div className="stat"><b>{solved}</b><span>푼 퍼즐</span></div>
+            <div className="stat"><b>{firstTry}</b><span>한 번에 맞힘</span></div>
+          </div>
+        </div>
+        <button onClick={onPlay}>AI와 대국하기</button>
+      </section>
+
+      <div className="tiles">
+        <button className="tile" onClick={() => go({ kind: 'openings' })}>
+          <span className="squircle" style={{ background: '#0b7a68' }}><Icon.learn /></span>
           <b>오프닝 배우기</b>
           <span className="muted">대표 오프닝 12개의 수순과 아이디어를 따라 두며 익힙니다.</span>
+          <span className="meta">12개 오프닝</span>
         </button>
-        {PHASES.map((p) => (
-          <button key={p.id} className="tile" onClick={() => setView({ kind: 'phase', phase: p.id })}>
-            <span className="tile-icon">{p.id === 'opening' ? '⚡' : p.id === 'middlegame' ? '⚔️' : '🏁'}</span>
-            <b>{p.label} 퍼즐</b>
-            <span className="muted">{p.desc}</span>
-          </button>
-        ))}
+        {PHASES.map((p) => {
+          const L = PHASE_LOOK[p.id];
+          return (
+            <button key={p.id} className="tile" onClick={() => go({ kind: 'phase', phase: p.id })}>
+              <span className="squircle" style={{ background: L.color }}><L.icon /></span>
+              <b>{p.label} 퍼즐</b>
+              <span className="muted">{p.desc}</span>
+              <span className="meta">주제별 · 3단계 난이도</span>
+            </button>
+          );
+        })}
       </div>
-      <p className="muted source">
-        퍼즐: 허깅페이스 Lichess/chess-puzzles · 오프닝: 허깅페이스 Lichess/chess-openings (CC0)
+      <p className="muted small credit">
+        퍼즐과 오프닝 데이터: 허깅페이스 Lichess/chess-puzzles, Lichess/chess-openings (CC0)
       </p>
     </div>
   );
@@ -71,8 +107,10 @@ function PhaseView({ view, setView }: { view: Extract<View, { phase: Phase }>; s
       <PuzzleRunner
         key={`${view.phase}-${view.topic}-${view.level}`}
         puzzles={list}
-        title={`${phase.label} · ${TOPIC_KO[view.topic]?.label ?? view.topic} · ${lv.label}`}
-        tip={TOPIC_KO[view.topic]?.tip}
+        backLabel={`${phase.label} 퍼즐`}
+        title={view.topic === 'all' ? '모든 주제 섞어 풀기' : TOPIC_KO[view.topic]?.label ?? view.topic}
+        subtitle={`${phase.label} · ${lv.label}`}
+        tip={view.topic === 'all' ? undefined : TOPIC_KO[view.topic]?.tip}
         onBack={() => setView({ kind: 'phase', phase: view.phase })}
       />
     );
@@ -80,42 +118,44 @@ function PhaseView({ view, setView }: { view: Extract<View, { phase: Phase }>; s
 
   return (
     <div className="phase">
-      <button className="link" onClick={() => setView({ kind: 'home' })}>← 학습 처음으로</button>
-      <h2>{phase.label} 퍼즐</h2>
-      <p className="muted">{phase.desc}</p>
+      <BackButton label="학습" onClick={() => setView({ kind: 'home' })} />
+      <h1 className="large-title">{phase.label} 퍼즐</h1>
+      <p className="page-sub">{phase.desc}</p>
 
-      <h4>주제</h4>
-      <div className="chips">
+      <h2 className="section-title">주제</h2>
+      <div className="chips" role="radiogroup" aria-label="주제">
         {Object.keys(data.topics).map((t) => (
-          <button key={t} className={`chip ${topic === t ? 'on' : ''}`} onClick={() => setTopic(t)}>
+          <button key={t} role="radio" aria-checked={topic === t} className={`chip ${topic === t ? 'on' : ''}`} onClick={() => setTopic(t)}>
             {TOPIC_KO[t]?.label ?? t}
           </button>
         ))}
       </div>
-      <p className="muted">{TOPIC_KO[topic]?.tip}</p>
+      <p className="tip">{TOPIC_KO[topic]?.tip}</p>
 
-      <h4>난이도</h4>
-      <div className="levels">
+      <h2 className="section-title">난이도</h2>
+      <div className="levels" role="radiogroup" aria-label="난이도">
         {LEVELS.map((l) => {
           const list = data.topics[topic][l.id];
           const p = countProgress(list.map((x) => x.id));
           return (
-            <button key={l.id} className={`level ${level === l.id ? 'on' : ''}`} onClick={() => setLevel(l.id)}>
+            <button key={l.id} role="radio" aria-checked={level === l.id} className={`level ${level === l.id ? 'on' : ''}`} onClick={() => setLevel(l.id)}>
               <b>{l.label}</b>
-              <span className="muted">레이팅 {l.range}</span>
-              <div className="bar"><div style={{ width: `${p.total ? (p.solved / p.total) * 100 : 0}%` }} /></div>
-              <span className="muted">{p.solved} / {p.total} 풀이</span>
+              <span className="muted small">레이팅 {l.range}</span>
+              <div className="progress"><div style={{ width: `${p.total ? (p.solved / p.total) * 100 : 0}%` }} /></div>
+              <span className="muted small">{p.solved} / {p.total} 풀이</span>
             </button>
           );
         })}
       </div>
-      <button
-        className="primary big"
-        disabled={!data.topics[topic][level].length}
-        onClick={() => setView({ kind: 'puzzles', phase: view.phase, topic, level })}
-      >
-        퍼즐 풀기 시작
-      </button>
+      <div className="phase-start">
+        <button
+          className="primary big"
+          disabled={!data.topics[topic][level].length}
+          onClick={() => setView({ kind: 'puzzles', phase: view.phase, topic, level })}
+        >
+          퍼즐 풀기 시작
+        </button>
+      </div>
     </div>
   );
 }
@@ -133,29 +173,31 @@ function OpeningsView({ view, setView }: { view: Extract<View, { kind: 'openings
 
   const group = (side: 'w' | 'b', title: string) => (
     <>
-      <h3>{title}</h3>
-      <div className="grid">
-        {list.map((o, i) =>
-          o.side !== side ? null : (
-            <button key={o.name} className="tile opening-tile" onClick={() => setView({ kind: 'opening', index: i })}>
+      <h2 className="section-title">{title}</h2>
+      <div className="tiles">
+        {list.map((o, i) => {
+          if (o.side !== side) return null;
+          const p = countProgress(o.puzzles.map((x) => x.id));
+          return (
+            <button key={o.name} className="tile" onClick={() => setView({ kind: 'opening', index: i })}>
               <span className="eco">{o.eco}</span>
-              <b>{o.ko}</b>
-              <span className="muted en">{o.name}</span>
+              <b style={{ marginTop: 2 }}>{o.ko}</b>
               <span className="pgn">{o.pgn}</span>
-              <span className="muted">{countProgress(o.puzzles.map((p) => p.id)).solved} / {o.puzzles.length} 퍼즐</span>
+              <span className="meta">관련 퍼즐 {p.solved} / {o.puzzles.length}</span>
             </button>
-          ),
-        )}
+          );
+        })}
       </div>
     </>
   );
 
   return (
     <div className="openings">
-      <button className="link" onClick={() => setView({ kind: 'home' })}>← 학습 처음으로</button>
-      <h2>오프닝 배우기</h2>
+      <BackButton label="학습" onClick={() => setView({ kind: 'home' })} />
+      <h1 className="large-title">오프닝 배우기</h1>
+      <p className="page-sub">수순을 보고, 직접 따라 두고, 그 오프닝에서 나온 퍼즐까지 풀어 봅니다.</p>
       {group('w', '백으로 두는 오프닝')}
-      {group('b', '흑으로 두는 오프닝(디펜스)')}
+      {group('b', '흑으로 두는 오프닝')}
     </div>
   );
 }

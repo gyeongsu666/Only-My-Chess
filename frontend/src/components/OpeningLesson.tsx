@@ -7,6 +7,7 @@ import { PuzzleRunner } from './PuzzleRunner';
 import { START_FEN, uciToArrow } from '../lib/game';
 import { getEngine } from '../lib/engine';
 import { formatScore } from '../lib/grading';
+import { ARROW, BackButton, HL, Icon, Prompt, boardTheme } from './ui';
 
 type Mode = 'watch' | 'quiz' | 'puzzles';
 
@@ -93,8 +94,10 @@ export function OpeningLesson({ opening, onBack }: { opening: CuratedOpening; on
     return (
       <PuzzleRunner
         puzzles={opening.puzzles}
-        title={`${opening.ko} · 관련 퍼즐`}
-        tip="이 오프닝에서 실제로 나온 국면의 전술 문제입니다."
+        backLabel={opening.ko}
+        title={`${opening.ko} 퍼즐`}
+        subtitle="이 오프닝에서 실제로 나온 국면"
+        tip="이 오프닝에서 자주 나오는 전술입니다. 수순에서 배운 기물 배치를 떠올려 보세요."
         onBack={() => setMode('watch')}
       />
     );
@@ -103,89 +106,107 @@ export function OpeningLesson({ opening, onBack }: { opening: CuratedOpening; on
   const isQuiz = mode === 'quiz';
   const shownPos = isQuiz ? qPos : pos;
   const lastUci = shownPos > 0 ? opening.uci[shownPos - 1] : null;
-  const squareStyles: Record<string, React.CSSProperties> = lastUci
-    ? { [lastUci.slice(0, 2)]: { background: 'rgba(255,215,0,0.35)' }, [lastUci.slice(2, 4)]: { background: 'rgba(255,215,0,0.45)' } }
-    : {};
-  const arrows = isQuiz && qWrongAt === qPos && qPos < n ? [uciToArrow(opening.uci[qPos], 'rgba(46,158,79,0.8)')] : [];
+  const squareStyles: Record<string, React.CSSProperties> = lastUci ? { [lastUci.slice(0, 2)]: HL.from, [lastUci.slice(2, 4)]: HL.to } : {};
+  const arrows = isQuiz && qWrongAt === qPos && qPos < n ? [uciToArrow(opening.uci[qPos], ARROW.hint)] : [];
   const quizDone = isQuiz && qPos >= n;
+  const sideKo = mySide === 'w' ? '백' : '흑';
+
+  const prompt = !isQuiz ? (
+    <Prompt
+      title={pos === 0 ? '시작 국면' : `${Math.floor((pos - 1) / 2) + 1}${pos % 2 === 1 ? '.' : '...'} ${sans[pos - 1]}`}
+      sub={`${pos} / ${n}수 · 화살표 키로도 넘길 수 있어요`}
+    />
+  ) : quizDone ? (
+    <Prompt
+      tone="good"
+      title={qMistakes === 0 ? '완벽해요! 수순을 다 외웠어요' : '완성했어요'}
+      sub={`틀린 횟수 ${qMistakes}번`}
+      end={opening.puzzles.length > 0 && <button className="primary" onClick={() => setMode('puzzles')}>퍼즐 풀기</button>}
+    />
+  ) : qWrongAt === qPos ? (
+    <Prompt side={mySide} tone="bad" title="이 오프닝의 수가 아니에요" sub="초록 화살표를 따라 두어 보세요." />
+  ) : sideOf(qPos) === mySide ? (
+    <Prompt side={mySide} title={`${sideKo} 차례예요`} sub={`${Math.floor(qPos / 2) + 1}수째, 이 오프닝의 다음 수를 두세요.`} />
+  ) : (
+    <Prompt side={mySide === 'w' ? 'b' : 'w'} title="상대가 둡니다" sub="잠시만요…" />
+  );
 
   return (
-    <div className="play">
-      <div className="board">
-        <Chessboard
-          options={{
-            id: 'opening',
-            position: fens[shownPos] ?? START_FEN,
-            boardOrientation: mySide === 'w' ? 'white' : 'black',
-            squareStyles,
-            arrows,
-            allowDragging: isQuiz && !quizDone && sideOf(qPos) === mySide,
-            canDragPiece: ({ piece }) => piece.pieceType[0] === mySide,
-            onPieceDrop: ({ sourceSquare, targetSquare }) => (targetSquare ? onQuizDrop(sourceSquare, targetSquare) : false),
-          }}
-        />
+    <div>
+      <div className="page-head">
+        <BackButton label="오프닝" onClick={onBack} />
+        <h2>{opening.ko}</h2>
+        <p className="muted">{opening.eco} · {sideKo}으로 배우기 · {opening.name}</p>
       </div>
-      <aside className="side">
-        <section className="card">
-          <button className="link" onClick={onBack}>← 오프닝 목록</button>
-          <p className="eco" style={{ marginTop: 8 }}>{opening.eco} · {mySide === 'w' ? '백' : '흑'}으로 배우기</p>
-          <h3>{opening.ko}</h3>
-          <p className="muted en">{opening.name}</p>
-          <p className="desc">{opening.desc}</p>
-          {finalEval && <p className="muted">수순 끝 국면 평가(Stockfish): {finalEval}</p>}
-        </section>
-
-        <section className="card">
-          <div className="tabs">
-            <button className={mode === 'watch' ? 'on' : ''} onClick={() => setMode('watch')}>① 수순 보기</button>
-            <button className={isQuiz ? 'on' : ''} onClick={startQuiz}>② 따라 두기</button>
-            <button onClick={() => setMode('puzzles')} disabled={!opening.puzzles.length}>
-              ③ 관련 퍼즐({opening.puzzles.length})
-            </button>
+      <div className="stage">
+        <div className="board-col">
+          <div className="board-wrap">
+            <div className="board">
+              <Chessboard
+                options={{
+                  ...boardTheme,
+                  id: 'opening',
+                  position: fens[shownPos] ?? START_FEN,
+                  boardOrientation: mySide === 'w' ? 'white' : 'black',
+                  squareStyles,
+                  arrows,
+                  allowDragging: isQuiz && !quizDone && sideOf(qPos) === mySide,
+                  canDragPiece: ({ piece }) => piece.pieceType[0] === mySide,
+                  onPieceDrop: ({ sourceSquare, targetSquare }) => (targetSquare ? onQuizDrop(sourceSquare, targetSquare) : false),
+                }}
+              />
+            </div>
           </div>
-
-          <div className="line">
-            {sans.map((s, i) => (
-              <span
-                key={i}
-                className={`ply ${i + 1 === shownPos ? 'active' : ''} ${isQuiz && i >= qPos ? 'hidden' : ''}`}
-                onClick={() => !isQuiz && setPos(i + 1)}
-              >
-                {i % 2 === 0 && <span className="no">{i / 2 + 1}.</span>}
-                {isQuiz && i >= qPos ? '?' : s}
-              </span>
-            ))}
-          </div>
-
-          {mode === 'watch' && (
-            <div className="row">
-              <button onClick={() => setPos(0)}>⏮</button>
-              <button onClick={() => setPos(Math.max(0, pos - 1))}>◀ 이전</button>
-              <button onClick={() => setPos(Math.min(n, pos + 1))}>다음 ▶</button>
-              <button onClick={() => setPos(n)}>⏭</button>
+          {prompt}
+          {mode === 'watch' ? (
+            <div className="controls">
+              <button onClick={() => setPos(0)} aria-label="처음"><Icon.first /></button>
+              <button onClick={() => setPos(Math.max(0, pos - 1))} aria-label="이전 수"><Icon.prev /></button>
+              <button onClick={() => setPos(Math.min(n, pos + 1))} aria-label="다음 수"><Icon.next /></button>
+              <button onClick={() => setPos(n)} aria-label="끝"><Icon.last /></button>
+            </div>
+          ) : (
+            <div className="controls">
+              <button onClick={startQuiz}><Icon.retry />처음부터</button>
+              <button onClick={() => setMode('watch')}><Icon.eye />수순 다시 보기</button>
             </div>
           )}
+        </div>
 
-          {isQuiz && !quizDone && (
-            <p className={qWrongAt === qPos ? 'warn' : 'muted'}>
-              {qWrongAt === qPos
-                ? '이 오프닝의 수가 아닙니다. 초록 화살표를 따라 두어 보세요.'
-                : sideOf(qPos) === mySide
-                  ? `${Math.floor(qPos / 2) + 1}수째, 이 오프닝의 다음 수를 두세요.`
-                  : '상대가 둡니다…'}
-            </p>
-          )}
-          {quizDone && (
-            <div>
-              <p><b>🎉 완성!</b> 틀린 횟수 {qMistakes}번{qMistakes === 0 ? ' — 완벽해요.' : ''}</p>
-              <div className="row">
-                <button onClick={startQuiz}>다시 따라 두기</button>
-                <button className="primary" onClick={() => setMode('puzzles')}>관련 퍼즐 풀기 →</button>
-              </div>
+        <aside className="side">
+          <div className="segmented full" role="tablist">
+            <button role="tab" aria-selected={mode === 'watch'} className={mode === 'watch' ? 'on' : ''} onClick={() => setMode('watch')}>수순 보기</button>
+            <button role="tab" aria-selected={isQuiz} className={isQuiz ? 'on' : ''} onClick={startQuiz}>따라 두기</button>
+            <button role="tab" onClick={() => setMode('puzzles')} disabled={!opening.puzzles.length}>퍼즐 {opening.puzzles.length}</button>
+          </div>
+
+          <section className="card">
+            <h3>수순</h3>
+            <div className="line">
+              {sans.map((s, i) => {
+                const hiddenMv = isQuiz && i >= qPos;
+                return (
+                  <button
+                    key={i}
+                    className={`ply ${i + 1 === shownPos ? 'active' : ''} ${hiddenMv ? 'hidden' : ''}`}
+                    onClick={() => !isQuiz && setPos(i + 1)}
+                    disabled={isQuiz}
+                  >
+                    {i % 2 === 0 && <span className="no">{i / 2 + 1}.</span>}
+                    {hiddenMv ? '?' : s}
+                  </button>
+                );
+              })}
             </div>
-          )}
-        </section>
-      </aside>
+          </section>
+
+          <section className="card">
+            <h3>이 오프닝의 아이디어</h3>
+            <p className="desc" style={{ marginTop: 0 }}>{opening.desc}</p>
+            {finalEval && <p className="muted small" style={{ marginTop: 10 }}>수순이 끝난 국면의 평가(Stockfish): {finalEval}</p>}
+          </section>
+        </aside>
+      </div>
     </div>
   );
 }

@@ -17,12 +17,14 @@ import {
   type Ply,
 } from '../lib/game';
 import { BOOK_PLIES, bookMoves, currentOpening, loadOpenings, pickBookMove, type Opening } from '../lib/book';
-import { EvalBar } from '../components/EvalBar';
+import { EvalBar, EvalPill } from '../components/EvalBar';
+import { ARROW, Icon, Prompt, boardTheme } from '../components/ui';
+import { openingKo } from '../lib/openingKo';
 import { MoveList } from '../components/MoveList';
 import { buildPgn, newId, saveGame, toSavedMoves, today, type SavedGame } from '../lib/storage';
 
 const LEVELS = [800, 1100, 1400, 1700, 2000];
-const ARROW_COLORS = ['rgba(46,158,79,0.85)', 'rgba(46,120,200,0.7)', 'rgba(140,90,200,0.6)'];
+const ARROW_COLORS = ['rgba(11,122,104,0.9)', 'rgba(0,122,255,0.7)', 'rgba(175,82,222,0.6)'];
 
 type Side = 'w' | 'b';
 
@@ -233,17 +235,17 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
       return shownAnalysis.lines.slice(0, 3).map((l, i) => uciToArrow(l.pv[0], ARROW_COLORS[i]));
     }
     if (human && human.fen === shownFen) {
-      return human.moves.map((m) => uciToArrow(m.uci, 'rgba(230,140,0,0.75)'));
+      return human.moves.map((m) => uciToArrow(m.uci, ARROW.human));
     }
     if (lastPly && lastPly.color === myColor && lastPly.bestUci && (lastPly.grade === 'mistake' || lastPly.grade === 'blunder')) {
-      return [uciToArrow(lastPly.bestUci, 'rgba(46,158,79,0.6)')];
+      return [uciToArrow(lastPly.bestUci, ARROW.hint)];
     }
     return [];
   }, [showBest, shownAnalysis, human, shownFen, lastPly, myColor]);
 
   const squareStyles = useMemo(() => {
     if (!lastPly) return {};
-    const color = lastPly.grade ? GRADE_INFO[lastPly.grade].color + '66' : 'rgba(255,255,0,0.35)';
+    const color = lastPly.grade ? GRADE_INFO[lastPly.grade].color + '73' : 'rgba(255,214,10,0.45)';
     return {
       [lastPly.uci.slice(0, 2)]: { background: color },
       [lastPly.uci.slice(2, 4)]: { background: color },
@@ -256,184 +258,209 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
   );
 
   const canMove = myTurn && viewIndex === null && !aiThinking;
+  const whitePct = whiteWin(shownFen, analyses);
+  const openingName = opening ? openingKo(opening.name) : null;
+  const inProgress = plies.length > 0 && !status.over;
+
+  const prompt = status.over ? (
+    <Prompt tone={summary.blunder === 0 ? 'good' : undefined} title={`대국 종료 · ${status.reason}`} sub={`결과 ${status.result} · 저장해 두고 복기해 보세요.`} />
+  ) : viewIndex !== null ? (
+    <Prompt title="지난 국면을 보는 중" sub="현재 국면으로 돌아가야 둘 수 있어요." end={<button className="tinted" onClick={() => setViewIndex(null)}>현재로</button>} />
+  ) : aiThinking ? (
+    <Prompt side={myColor === 'w' ? 'b' : 'w'} title="AI가 생각하는 중" sub={aiSource === 'book' || plies.length < BOOK_PLIES ? '처음 10수는 오프닝 데이터로 둬요' : `Maia2 ${aiElo} 수준`} end={<EvalPill whitePct={whitePct} />} />
+  ) : myTurn ? (
+    <Prompt side={myColor} title="내 차례예요" sub={openingName ? openingName.ko : '기물을 끌어서 두세요'} end={<EvalPill whitePct={whitePct} />} />
+  ) : (
+    <Prompt side={myColor === 'w' ? 'b' : 'w'} title="AI 차례" end={<EvalPill whitePct={whitePct} />} />
+  );
 
   return (
-    <div className="play">
-      <div className="board-area">
-        <EvalBar whitePct={whiteWin(shownFen, analyses)} flipped={myColor === 'b'} />
-        <div className="board">
-          <Chessboard
-            options={{
-              id: 'play',
-              position: shownFen,
-              boardOrientation: myColor === 'w' ? 'white' : 'black',
-              arrows,
-              squareStyles,
-              allowDragging: canMove,
-              canDragPiece: ({ piece }) => piece.pieceType[0] === myColor,
-              onPieceDrop: ({ sourceSquare, targetSquare }) =>
-                canMove && targetSquare ? pushMove(sourceSquare, targetSquare) : false,
-            }}
-          />
-        </div>
+    <div>
+      <div className="page-head">
+        <h1 className="large-title">AI 대국</h1>
+        <p className="muted">
+          Maia2 {aiElo} 수준 AI와 {myColor === 'w' ? '백' : '흑'}으로 두는 중
+          {!maiaLoad.done && ` · Maia2 모델 받는 중 ${maiaLoad.total ? `${Math.round((maiaLoad.loaded / maiaLoad.total) * 100)}%` : `${(maiaLoad.loaded / 1e6).toFixed(0)}MB`}`}
+        </p>
       </div>
-
-      <aside className="side">
-        <section className="card">
-          <h3>대국 설정</h3>
-          <label>
-            상대 AI 수준(Maia2)
-            <select value={aiElo} onChange={(e) => setAiElo(Number(e.target.value))}>
-              {LEVELS.map((l) => (
-                <option key={l} value={l}>{l}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            내 수준(추천 기준)
-            <select value={myElo} onChange={(e) => setMyElo(Number(e.target.value))}>
-              {LEVELS.map((l) => (
-                <option key={l} value={l}>{l}</option>
-              ))}
-            </select>
-          </label>
-          <div className="row">
-            <button onClick={() => newGame('w')}>백으로 새 게임</button>
-            <button onClick={() => newGame('b')}>흑으로 새 게임</button>
-          </div>
-          <div className="row">
-            <button onClick={undo} disabled={aiThinking || plies.length === 0}>무르기</button>
-          </div>
-        </section>
-
-        <section className="card status">
-          {opening && <p className="opening">📖 {opening.eco} {opening.name}</p>}
-          {status.over ? (
-            <strong>대국 종료: {status.reason} ({status.result})</strong>
-          ) : aiThinking ? (
-            <span>AI가 생각하는 중…</span>
-          ) : myTurn ? (
-            <span>내 차례입니다</span>
-          ) : (
-            <span>AI 차례</span>
-          )}
-          {!maiaLoad.done && (
-            <p className="muted">
-              Maia2 모델 받는 중…{' '}
-              {maiaLoad.total ? `${Math.round((maiaLoad.loaded / maiaLoad.total) * 100)}%` : `${(maiaLoad.loaded / 1e6).toFixed(0)}MB`}
-            </p>
-          )}
-          {error && <p className="warn">{error}</p>}
-          {aiSource && !status.over && (
-            <p className="muted">
-              상대: {aiSource === 'book' ? `오프닝 책(처음 ${BOOK_PLIES}수)` : aiSource === 'maia' ? `Maia2 (${aiElo})` : 'Stockfish 대체 모드'}
-            </p>
-          )}
-        </section>
-
-        <section className="card">
-          <h3>내가 방금 둔 수</h3>
-          {myLast ? (
-            <div className="last-move">
-              <span className="san">{myLast.san}</span>
-              {myLast.grade ? (
-                <span className="grade" style={{ background: GRADE_INFO[myLast.grade].color }}>
-                  {GRADE_INFO[myLast.grade].symbol} {GRADE_INFO[myLast.grade].label}
-                </span>
-              ) : (
-                <span className="muted">분석 중…</span>
-              )}
-              {myLast.winBefore !== null && myLast.winAfter !== null && (
-                <p className="muted">
-                  {myLast.color === 'w' ? '백' : '흑'} 승률 {myLast.winBefore.toFixed(0)}% → {myLast.winAfter.toFixed(0)}%
-                </p>
-              )}
-              {myLast.bestUci && myLast.bestUci !== myLast.uci && myLast.grade !== 'best' && (
-                <p>최선의 수는 <b>{uciToSan(myLast.fenBefore, myLast.bestUci)}</b>였습니다.</p>
-              )}
+      <div className="stage">
+        <div className="board-col">
+          <div className="board-wrap">
+            <EvalBar whitePct={whitePct} flipped={myColor === 'b'} />
+            <div className="board">
+              <Chessboard
+                options={{
+                  ...boardTheme,
+                  id: 'play',
+                  position: shownFen,
+                  boardOrientation: myColor === 'w' ? 'white' : 'black',
+                  arrows,
+                  squareStyles,
+                  allowDragging: canMove,
+                  canDragPiece: ({ piece }) => piece.pieceType[0] === myColor,
+                  onPieceDrop: ({ sourceSquare, targetSquare }) =>
+                    canMove && targetSquare ? pushMove(sourceSquare, targetSquare) : false,
+                }}
+              />
             </div>
-          ) : (
-            <p className="muted">아직 둔 수가 없습니다.</p>
-          )}
-        </section>
-
-        <section className="card">
-          <h3>추천</h3>
-          <div className="row">
-            <button onClick={() => { setShowBest(!showBest); setHuman(null); }}>
-              {showBest ? '추천 숨기기' : '최선의 수 보기'}
-            </button>
-            <button onClick={() => { setShowBest(false); void askHuman(); }} disabled={humanLoading}>
-              {humanLoading ? '묻는 중…' : `${myElo} 수준의 사람이라면?`}
-            </button>
           </div>
-          {showBest && shownAnalysis && (
-            <ol className="lines">
-              {shownAnalysis.lines.slice(0, 3).map((l, i) => (
-                <li key={i}>
-                  <span className="dot" style={{ background: ARROW_COLORS[i] }} />
-                  <b>{uciToSan(shownFen, l.pv[0])}</b> <span className="muted">{formatScore(l, shownWhiteToMove)}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-          {showBest && !shownAnalysis && <p className="muted">분석 중…</p>}
-          {human && human.fen === shownFen && (
-            <ol className="lines">
-              {human.moves.map((m) => (
-                <li key={m.uci}>
-                  <b>{uciToSan(shownFen, m.uci)}</b> <span className="muted">
-                    {human.from === 'book'
-                      ? `오프닝 데이터의 ${(m.prob * 100).toFixed(0)}%가 이 수로 이어집니다`
-                      : `${myElo} 수준 사람의 ${(m.prob * 100).toFixed(0)}%가 이 수를 둡니다`}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
+          {prompt}
+          {error && <p className="warn">{error}</p>}
+          <div className="controls">
+            <button onClick={() => setViewIndex(Math.max(0, shownIndex - 1))} disabled={shownIndex === 0} aria-label="이전 국면"><Icon.prev /></button>
+            <button onClick={() => setViewIndex(shownIndex + 1 >= plies.length ? null : shownIndex + 1)} disabled={viewIndex === null} aria-label="다음 국면"><Icon.next /></button>
+            <button onClick={undo} disabled={aiThinking || plies.length === 0}><Icon.undo />무르기</button>
+            <button className={showBest ? 'on' : ''} onClick={() => { setShowBest(!showBest); setHuman(null); }}><Icon.star />최선의 수</button>
+          </div>
+        </div>
 
-        <section className="card">
-          <h3>기보</h3>
-          <MoveList plies={graded} current={shownIndex} onSelect={(i) => setViewIndex(i === plies.length ? null : i)} />
-          {viewIndex !== null && (
-            <button onClick={() => setViewIndex(null)}>현재 국면으로</button>
+        <aside className="side">
+          {openingName && (
+            <section className="card">
+              <div className="opening-name">
+                <b>{openingName.ko}</b>
+                <span>{opening!.eco} · {openingName.en}</span>
+              </div>
+            </section>
           )}
-          {summary.accuracy !== null && (
-            <p className="muted">
-              내 정확도 {summary.accuracy.toFixed(0)}% · 부정확 {summary.inaccuracy} · 실수 {summary.mistake} · 블런더 {summary.blunder}
+
+          <section className="card">
+            <h3>내가 방금 둔 수</h3>
+            {myLast ? (
+              <>
+                <div className="last-move">
+                  <span className="san">{myLast.san}</span>
+                  {myLast.grade ? (
+                    <span className="grade" style={{ background: GRADE_INFO[myLast.grade].color, color: GRADE_INFO[myLast.grade].ink }}>
+                      {GRADE_INFO[myLast.grade].symbol} {GRADE_INFO[myLast.grade].label}
+                    </span>
+                  ) : (
+                    <span className="muted">분석 중…</span>
+                  )}
+                </div>
+                {myLast.winBefore !== null && myLast.winAfter !== null && (
+                  <p className="delta">
+                    내 승률 {myLast.winBefore.toFixed(0)}% → {myLast.winAfter.toFixed(0)}%
+                  </p>
+                )}
+                {myLast.bestUci && myLast.bestUci !== myLast.uci && myLast.grade !== 'best' && (
+                  <p className="best-was">최선의 수는 <b>{uciToSan(myLast.fenBefore, myLast.bestUci)}</b>였어요.</p>
+                )}
+              </>
+            ) : (
+              <p className="muted">수를 두면 Stockfish가 바로 평가해 줘요.</p>
+            )}
+          </section>
+
+          <section className="card">
+            <div className="card-head">
+              <h3>추천</h3>
+            </div>
+            <div className="row grow">
+              <button className={showBest ? 'tinted' : ''} onClick={() => { setShowBest(!showBest); setHuman(null); }}>
+                {showBest ? '추천 숨기기' : '최선의 수 3개'}
+              </button>
+              <button className={human && human.fen === shownFen ? 'tinted' : ''} onClick={() => { setShowBest(false); void askHuman(); }} disabled={humanLoading}>
+                {humanLoading ? '묻는 중…' : `${myElo} 수준 사람이라면?`}
+              </button>
+            </div>
+            {showBest && shownAnalysis && (
+              <ol className="lines">
+                {shownAnalysis.lines.slice(0, 3).map((l, i) => (
+                  <li key={i}>
+                    <span className="dot" style={{ background: ARROW_COLORS[i] }} />
+                    <b>{uciToSan(shownFen, l.pv[0])}</b> <span className="muted">{formatScore(l, shownWhiteToMove)}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {showBest && !shownAnalysis && <p className="muted" style={{ marginTop: 10 }}>분석 중…</p>}
+            {human && human.fen === shownFen && (
+              <ol className="lines">
+                {human.moves.map((m) => (
+                  <li key={m.uci}>
+                    <span className="dot" style={{ background: ARROW.human }} />
+                    <b>{uciToSan(shownFen, m.uci)}</b>
+                    <span className="muted">
+                      {human.from === 'book' ? `오프닝 데이터 ${(m.prob * 100).toFixed(0)}%` : `${(m.prob * 100).toFixed(0)}%가 이 수를 둬요`}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+
+          <section className="card">
+            <div className="card-head">
+              <h3>기보</h3>
+              {viewIndex !== null && <button className="plain" onClick={() => setViewIndex(null)}>현재 국면으로</button>}
+            </div>
+            <MoveList plies={graded} current={shownIndex} onSelect={(i) => setViewIndex(i === plies.length ? null : i)} />
+            {summary.accuracy !== null && (
+              <div className="summary-line">
+                <span>내 정확도 <b>{summary.accuracy.toFixed(0)}%</b></span>
+                <span>부정확 <b>{summary.inaccuracy}</b></span>
+                <span>실수 <b>{summary.mistake}</b></span>
+                <span>블런더 <b>{summary.blunder}</b></span>
+              </div>
+            )}
+          </section>
+
+          <details className="card" open={!inProgress} key={inProgress ? 'playing' : 'idle'}>
+            <summary>
+              <h3>대국 설정</h3>
+              <span className="muted small" style={{ marginLeft: 'auto' }}>AI {aiElo} · 나 {myElo}</span>
+              <Icon.chev />
+            </summary>
+            <div className="setting">
+              <span>상대 AI 수준<small>Maia2가 이 레이팅의 사람처럼 둬요</small></span>
+              <select value={aiElo} onChange={(e) => setAiElo(Number(e.target.value))} aria-label="상대 AI 수준">
+                {LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
+              </select>
+            </div>
+            <div className="setting">
+              <span>내 수준<small>"사람이라면?" 추천의 기준</small></span>
+              <select value={myElo} onChange={(e) => setMyElo(Number(e.target.value))} aria-label="내 수준">
+                {LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
+              </select>
+            </div>
+            <div className="row grow" style={{ marginTop: 10 }}>
+              <button className="tinted" onClick={() => newGame('w')}>백으로 새 게임</button>
+              <button className="tinted" onClick={() => newGame('b')}>흑으로 새 게임</button>
+            </div>
+          </details>
+
+          <section className={`card ${status.over && !saved ? 'highlight' : ''}`}>
+            <h3>대국 저장</h3>
+            <div className="row">
+              <input
+                className="text"
+                style={{ flex: 1 }}
+                value={title}
+                placeholder={defaultTitle}
+                aria-label="대국 이름"
+                onChange={(e) => setTitle(e.target.value)}
+              />
+              <button className="primary" onClick={save} disabled={!plies.length || !analysisDone}>
+                {saved ? '다시 저장' : '저장'}
+              </button>
+            </div>
+            <p className="muted small" style={{ marginTop: 8 }}>
+              {!plies.length
+                ? '수를 두면 저장할 수 있어요.'
+                : !analysisDone
+                  ? '수 분석이 끝나면 저장할 수 있어요…'
+                  : saved
+                    ? saved.plyCount === plies.length
+                      ? '저장했어요. "저장한 대국"에서 다시 볼 수 있어요.'
+                      : '저장한 뒤에 수가 더 두어졌어요. 다시 저장하면 덮어써요.'
+                    : status.over
+                      ? '대국이 끝났어요. 저장해 두고 복기해 보세요.'
+                      : '대국 중에도 저장할 수 있어요(이 브라우저에 저장).'}
             </p>
-          )}
-        </section>
-
-        <section className={`card ${status.over && !saved ? 'highlight' : ''}`}>
-          <h3>대국 저장</h3>
-          <div className="row">
-            <input
-              className="title-input"
-              value={title}
-              placeholder={defaultTitle}
-              onChange={(e) => setTitle(e.target.value)}
-            />
-            <button className="primary" onClick={save} disabled={!plies.length || !analysisDone}>
-              {saved ? '다시 저장' : '저장'}
-            </button>
-          </div>
-          <p className="muted">
-            {!plies.length
-              ? '수를 두면 저장할 수 있습니다.'
-              : !analysisDone
-                ? '수 분석이 끝나면 저장할 수 있습니다…'
-                : saved
-                  ? saved.plyCount === plies.length
-                    ? '✓ 저장했습니다. "저장한 대국" 탭에서 다시 볼 수 있어요.'
-                    : '저장한 뒤에 수가 더 두어졌습니다. 다시 저장하면 덮어씁니다.'
-                  : status.over
-                    ? '대국이 끝났습니다. 저장해 두고 복기해 보세요.'
-                    : '대국 중에도 저장할 수 있습니다(이 브라우저에 저장).'}
-          </p>
-        </section>
-      </aside>
+          </section>
+        </aside>
+      </div>
     </div>
   );
 }
