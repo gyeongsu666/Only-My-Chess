@@ -29,6 +29,11 @@ export function bookMoves(openings: Opening[], hist: string[]): BookMove[] {
     .sort((a, b) => b.count - a.count);
 }
 
+/** 이 수순(UCI)이 오프닝 데이터의 어떤 수순 안에 들어 있는가(= 정석). */
+export function inBook(openings: Opening[], hist: string[]): boolean {
+  return openings.some((o) => o.uci.length >= hist.length && startsWith(o.uci, hist));
+}
+
 /** 지금 수순과 정확히 일치하는 가장 긴 오프닝 이름. */
 export function currentOpening(openings: Opening[], hist: string[]): Opening | null {
   let best: Opening | null = null;

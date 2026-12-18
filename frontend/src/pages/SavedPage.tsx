@@ -14,12 +14,13 @@ import {
   today,
   type SavedGame,
 } from '../lib/storage';
-import { gradePlies, summarize, uciToArrow, uciToSan, type GradedPly, type Ply } from '../lib/game';
+import { gradePlies, regrade, summarize, uciToArrow, uciToSan, type GradedPly, type Ply, type Summary } from '../lib/game';
+import { loadOpenings, type Opening } from '../lib/book';
 import { getEngine, type Analysis } from '../lib/engine';
 import { GRADE_INFO } from '../lib/grading';
 import { EvalBar, EvalPill } from '../components/EvalBar';
 import { GradeBadge, MoveList } from '../components/MoveList';
-import { ARROW, BackButton, HL, Icon, Prompt, boardTheme } from '../components/ui';
+import { ARROW, BackButton, HL, Icon, Prompt, boardTheme, gradeSquareRenderer } from '../components/ui';
 
 type Props = {
   refreshKey: number;
@@ -36,12 +37,23 @@ function myResult(g: SavedGame) {
 
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|]/g, '_');
 
+/** 저장된 대국을 지금의 10단계 기준으로 다시 매긴 수 목록과 요약. */
+function withGrades(g: SavedGame, openings: Opening[] | null): { moves: GradedPly[]; summary: Summary } {
+  const plies = toPlies(g.moves);
+  const moves = regrade(plies.map((p, i) => ({ ...p, ...g.moves[i], fenBefore: p.fenBefore, fenAfter: p.fenAfter })), openings);
+  return { moves, summary: summarize(moves, g.myColor === 'white' ? 'w' : 'b') };
+}
+
 export function SavedPage({ refreshKey, onPlay, onContinue }: Props) {
   const [games, setGames] = useState<SavedGame[] | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [importing, setImporting] = useState(false);
+  const [openings, setOpenings] = useState<Opening[] | null>(null);
+  useEffect(() => {
+    loadOpenings().then(setOpenings);
+  }, []);
 
   const reload = useCallback(() => listGames().then(setGames), []);
   useEffect(() => {
@@ -51,7 +63,7 @@ export function SavedPage({ refreshKey, onPlay, onContinue }: Props) {
   if (!games) return <p className="muted">불러오는 중…</p>;
 
   const open = games.find((g) => g.id === openId);
-  if (open) return <Replay game={open} onBack={() => setOpenId(null)} onContinue={onContinue} />;
+  if (open) return <Replay game={open} openings={openings} onBack={() => setOpenId(null)} onContinue={onContinue} />;
 
   const rename = async (g: SavedGame) => {
     const t = editTitle.trim() || g.title;
@@ -94,6 +106,7 @@ export function SavedPage({ refreshKey, onPlay, onContinue }: Props) {
         <div className="group">
           {games.map((g) => {
             const r = myResult(g);
+            const sum = withGrades(g, openings).summary;
             return (
               <div key={g.id} className="game-row">
                 <div className="grow">
@@ -113,9 +126,10 @@ export function SavedPage({ refreshKey, onPlay, onContinue }: Props) {
                   </div>
                   <div className="game-stats">
                     <span className={`result ${r.cls}`}>{r.text}</span>
-                    {g.summary.accuracy !== null && <span>정확도 <b>{g.summary.accuracy.toFixed(0)}%</b></span>}
-                    {g.summary.mistake > 0 && <span><GradeBadge grade="mistake" /> {g.summary.mistake}</span>}
-                    {g.summary.blunder > 0 && <span><GradeBadge grade="blunder" /> {g.summary.blunder}</span>}
+                    {sum.accuracy !== null && <span>정확도 <b>{sum.accuracy.toFixed(0)}%</b></span>}
+                    {sum.mistake > 0 && <span><GradeBadge grade="mistake" /> {sum.mistake}</span>}
+                    {sum.miss > 0 && <span><GradeBadge grade="miss" /> {sum.miss}</span>}
+                    {sum.blunder > 0 && <span><GradeBadge grade="blunder" /> {sum.blunder}</span>}
                   </div>
                 </div>
                 <div className="game-actions">
@@ -135,12 +149,9 @@ export function SavedPage({ refreshKey, onPlay, onContinue }: Props) {
 
 // ---------------- 다시보기 ----------------
 
-function Replay({ game, onBack, onContinue }: { game: SavedGame; onBack: () => void; onContinue: Props['onContinue'] }) {
+function Replay({ game, openings, onBack, onContinue }: { game: SavedGame; openings: Opening[] | null; onBack: () => void; onContinue: Props['onContinue'] }) {
   const plies = useMemo(() => toPlies(game.moves), [game]);
-  const graded: GradedPly[] = useMemo(
-    () => plies.map((p, i) => ({ ...p, ...game.moves[i], fenBefore: p.fenBefore, fenAfter: p.fenAfter })),
-    [plies, game],
-  );
+  const { moves: graded, summary } = useMemo(() => withGrades(game, openings), [game, openings]);
   const n = plies.length;
   const [idx, setIdx] = useState(n); // 0 = 시작 국면
   const my: 'w' | 'b' = game.myColor === 'white' ? 'w' : 'b';
@@ -170,7 +181,7 @@ function Replay({ game, onBack, onContinue }: { game: SavedGame; onBack: () => v
   const arrows = next?.bestUci ? [uciToArrow(next.bestUci, ARROW.best)] : [];
   const squareStyles: Record<string, React.CSSProperties> = {};
   if (cur) {
-    if (cur.grade) {
+    if (cur.grade && cur.grade !== 'book') {
       const c = { background: GRADE_INFO[cur.grade].color + '73' };
       squareStyles[cur.uci.slice(0, 2)] = c;
       squareStyles[cur.uci.slice(2, 4)] = c;
@@ -180,10 +191,12 @@ function Replay({ game, onBack, onContinue }: { game: SavedGame; onBack: () => v
     }
   }
 
-  // F6 복기: 내 수 중 실수·블런더 목록
+  const squareRenderer = gradeSquareRenderer(cur?.grade ? { square: cur.uci.slice(2, 4), grade: cur.grade } : null, squareStyles);
+
+  // F6 복기: 내 수 중 아쉬운 수 목록
   const bad = graded
     .map((g, i) => ({ g, i }))
-    .filter(({ g }) => g.color === my && (g.grade === 'mistake' || g.grade === 'blunder' || g.grade === 'inaccuracy'));
+    .filter(({ g }) => g.color === my && (g.grade === 'mistake' || g.grade === 'blunder' || g.grade === 'inaccuracy' || g.grade === 'miss'));
   const moveLabel = (i: number) => `${Math.floor(i / 2) + 1}${graded[i].color === 'w' ? '.' : '...'} ${graded[i].san}`;
   const r = myResult(game);
 
@@ -192,7 +205,7 @@ function Replay({ game, onBack, onContinue }: { game: SavedGame; onBack: () => v
   ) : (
     <Prompt
       side={cur.color}
-      tone={cur.color !== my ? undefined : cur.grade === 'mistake' || cur.grade === 'blunder' ? 'bad' : cur.grade === 'best' ? 'good' : undefined}
+      tone={cur.color !== my ? undefined : cur.grade === 'mistake' || cur.grade === 'miss' || cur.grade === 'blunder' ? 'bad' : cur.grade === 'brilliant' || cur.grade === 'great' || cur.grade === 'best' ? 'good' : undefined}
       title={`${cur.color === my ? '내 수' : '상대 수'} ${moveLabel(idx - 1)}${cur.grade ? ` · ${GRADE_INFO[cur.grade].label}` : ''}`}
       sub={
         cur.bestUci && cur.bestUci !== cur.uci && cur.grade !== 'best'
@@ -225,6 +238,7 @@ function Replay({ game, onBack, onContinue }: { game: SavedGame; onBack: () => v
                   boardOrientation: my === 'w' ? 'white' : 'black',
                   arrows,
                   squareStyles,
+                  squareRenderer,
                   allowDragging: false,
                 }}
               />
@@ -243,10 +257,11 @@ function Replay({ game, onBack, onContinue }: { game: SavedGame; onBack: () => v
           <section className="card">
             <h3>복기 요약</h3>
             <div className="summary-line" style={{ marginTop: 0 }}>
-              <span>내 정확도 <b>{game.summary.accuracy !== null ? `${game.summary.accuracy.toFixed(0)}%` : '-'}</b></span>
-              <span>부정확 <b>{game.summary.inaccuracy}</b></span>
-              <span>실수 <b>{game.summary.mistake}</b></span>
-              <span>블런더 <b>{game.summary.blunder}</b></span>
+              <span>내 정확도 <b>{summary.accuracy !== null ? `${summary.accuracy.toFixed(0)}%` : '-'}</b></span>
+              <span>부정확 <b>{summary.inaccuracy}</b></span>
+              <span>실수 <b>{summary.mistake}</b></span>
+              <span>놓친 기회 <b>{summary.miss}</b></span>
+              <span>블런더 <b>{summary.blunder}</b></span>
             </div>
             {bad.length ? (
               <>
@@ -314,9 +329,9 @@ function ImportBox({ onDone }: { onDone: () => void }) {
     // 가져온 대국은 수마다 Stockfish로 한 번 분석한 뒤 저장한다.
     for (let i = 0; i < fens.length; i++) {
       setProgress(`Stockfish 분석 중… ${i + 1} / ${fens.length}`);
-      analyses[fens[i]] = await getEngine().analyze(fens[i], 12, 1);
+      analyses[fens[i]] = await getEngine().analyze(fens[i], 12, 2);
     }
-    const graded = gradePlies(plies, analyses);
+    const graded = gradePlies(plies, analyses, await loadOpenings());
     const h = parsed.headers;
     const base: Omit<SavedGame, 'pgn'> = {
       id: newId(),

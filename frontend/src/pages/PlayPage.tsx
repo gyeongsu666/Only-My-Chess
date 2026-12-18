@@ -18,7 +18,7 @@ import {
 } from '../lib/game';
 import { BOOK_PLIES, bookMoves, currentOpening, loadOpenings, pickBookMove, type Opening } from '../lib/book';
 import { EvalBar, EvalPill } from '../components/EvalBar';
-import { ARROW, Icon, Prompt, boardTheme } from '../components/ui';
+import { ARROW, Icon, Prompt, boardTheme, gradeSquareRenderer } from '../components/ui';
 import { openingKo } from '../lib/openingKo';
 import { MoveList } from '../components/MoveList';
 import { buildPgn, newId, saveGame, toSavedMoves, today, type SavedGame } from '../lib/storage';
@@ -58,7 +58,7 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
   const status = resultOf(game);
   const turn = liveFen.split(' ')[1] as Side;
   const myTurn = turn === myColor && !status.over;
-  const graded = useMemo(() => gradePlies(plies, analyses), [plies, analyses]);
+  const graded = useMemo(() => gradePlies(plies, analyses, openings), [plies, analyses, openings]);
   const summary = useMemo(() => summarize(graded, myColor), [graded, myColor]);
 
   useEffect(() => {
@@ -237,7 +237,7 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
     if (human && human.fen === shownFen) {
       return human.moves.map((m) => uciToArrow(m.uci, ARROW.human));
     }
-    if (lastPly && lastPly.color === myColor && lastPly.bestUci && (lastPly.grade === 'mistake' || lastPly.grade === 'blunder')) {
+    if (lastPly && lastPly.color === myColor && lastPly.bestUci && (lastPly.grade === 'mistake' || lastPly.grade === 'miss' || lastPly.grade === 'blunder')) {
       return [uciToArrow(lastPly.bestUci, ARROW.hint)];
     }
     return [];
@@ -245,12 +245,16 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
 
   const squareStyles = useMemo(() => {
     if (!lastPly) return {};
-    const color = lastPly.grade ? GRADE_INFO[lastPly.grade].color + '73' : 'rgba(255,214,10,0.45)';
+    const color = lastPly.grade && lastPly.grade !== 'book' ? GRADE_INFO[lastPly.grade].color + '73' : 'rgba(255,214,10,0.45)';
     return {
       [lastPly.uci.slice(0, 2)]: { background: color },
       [lastPly.uci.slice(2, 4)]: { background: color },
     };
   }, [lastPly]);
+  const squareRenderer = useMemo(
+    () => gradeSquareRenderer(lastPly?.grade ? { square: lastPly.uci.slice(2, 4), grade: lastPly.grade } : null, squareStyles),
+    [lastPly, squareStyles],
+  );
 
   const opening = useMemo(
     () => (openings ? currentOpening(openings, plies.slice(0, shownIndex).map((p) => p.uci)) : null),
@@ -294,6 +298,7 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
                   boardOrientation: myColor === 'w' ? 'white' : 'black',
                   arrows,
                   squareStyles,
+                  squareRenderer,
                   allowDragging: canMove,
                   canDragPiece: ({ piece }) => piece.pieceType[0] === myColor,
                   onPieceDrop: ({ sourceSquare, targetSquare }) =>
@@ -399,6 +404,7 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
                 <span>내 정확도 <b>{summary.accuracy.toFixed(0)}%</b></span>
                 <span>부정확 <b>{summary.inaccuracy}</b></span>
                 <span>실수 <b>{summary.mistake}</b></span>
+                <span>놓친 기회 <b>{summary.miss}</b></span>
                 <span>블런더 <b>{summary.blunder}</b></span>
               </div>
             )}

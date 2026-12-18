@@ -25,7 +25,7 @@ export type SavedGame = {
   result: string; // 1-0, 0-1, 1/2-1/2, *
   pgn: string;
   moves: SavedMove[];
-  summary: { accuracy: number | null; inaccuracy: number; mistake: number; blunder: number };
+  summary: { accuracy: number | null; inaccuracy: number; mistake: number; miss?: number; blunder: number };
 };
 
 export async function saveGame(g: SavedGame) {
@@ -68,9 +68,8 @@ export function toPlies(moves: { uci: string }[], startFen = START_FEN): Ply[] {
   });
 }
 
-const NAG: Partial<Record<Grade, string>> = { inaccuracy: '?!', mistake: '?', blunder: '??' };
 
-/** PGN 텍스트. 부정확·실수·블런더에는 기호와 최선의 수 주석을 단다. */
+/** PGN 텍스트. 탁월·훌륭(!!, !)과 부정확·실수·놓친 기회·블런더(?!, ?, ??)에 기호를 달고, 나쁜 수에는 최선의 수 주석을 단다. */
 export function buildPgn(g: Omit<SavedGame, 'pgn'>): string {
   const me = '나';
   const opp = g.opponent.type === 'maia2' ? `Maia2 ${g.opponent.elo}` : '상대';
@@ -87,9 +86,9 @@ export function buildPgn(g: Omit<SavedGame, 'pgn'>): string {
   g.moves.forEach((m, i) => {
     if (m.color === 'w') parts.push(`${Math.floor(i / 2) + 1}.`);
     else if (i === 0) parts.push('1...');
-    const nag = m.grade ? NAG[m.grade] ?? '' : '';
+    const nag = m.grade ? GRADE_INFO[m.grade].nag : '';
     parts.push(m.san + nag);
-    if (nag && m.bestUci) {
+    if (nag.includes('?') && m.bestUci) {
       const c = new Chess(plies[i].fenBefore);
       try {
         const best = c.move({ from: m.bestUci.slice(0, 2), to: m.bestUci.slice(2, 4), promotion: m.bestUci[4] }).san;

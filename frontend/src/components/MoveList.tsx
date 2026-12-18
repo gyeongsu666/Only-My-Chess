@@ -1,7 +1,7 @@
-// 기보 목록. 아쉬운 수에는 색 배지를 붙이고, 누르면 그 국면으로 이동한다. 아래에 배지 뜻을 적는다.
+// 기보 목록. 수마다 평가 배지를 붙이고, 누르면 그 국면으로 이동한다. 아래에 배지 뜻을 적는다.
 import { useEffect, useRef } from 'react';
 import type { GradedPly } from '../lib/game';
-import { GRADE_INFO, type Grade } from '../lib/grading';
+import { GRADE_INFO, GRADE_ORDER, type Grade } from '../lib/grading';
 
 type Props = {
   plies: GradedPly[];
@@ -9,11 +9,9 @@ type Props = {
   onSelect: (index: number) => void;
 };
 
-const SHOWN: Grade[] = ['inaccuracy', 'mistake', 'blunder'];
-
 export function GradeBadge({ grade }: { grade: Grade }) {
   const g = GRADE_INFO[grade];
-  return <span className="mv-badge" style={{ background: g.color, color: g.ink }}>{g.symbol}</span>;
+  return <span className="mv-badge" style={{ background: g.color, color: g.ink }} title={g.label}>{g.symbol}</span>;
 }
 
 export function MoveList({ plies, current, onSelect }: Props) {
@@ -32,7 +30,7 @@ export function MoveList({ plies, current, onSelect }: Props) {
     cells.push(
       <button key={i} className={`mv ${i + 1 === current ? 'active' : ''}`} onClick={() => onSelect(i + 1)}>
         {p.san}
-        {p.grade && SHOWN.includes(p.grade) && <GradeBadge grade={p.grade} />}
+        {p.grade && <GradeBadge grade={p.grade} />}
       </button>,
     );
   });
@@ -42,8 +40,8 @@ export function MoveList({ plies, current, onSelect }: Props) {
       <div className="movelist" ref={box}>
         <div className="moves-grid">{cells}</div>
       </div>
-      <div className="legend" aria-label="기호 뜻">
-        {SHOWN.map((g) => (
+      <div className="legend all" aria-label="기호 뜻">
+        {GRADE_ORDER.map((g) => (
           <span key={g}><GradeBadge grade={g} /> {GRADE_INFO[g].label}</span>
         ))}
       </div>

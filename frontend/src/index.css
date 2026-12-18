@@ -186,7 +186,14 @@ textarea { font-family: ui-monospace, 'SF Mono', Consolas, monospace; font-size:
 .tile .meta { margin-top: auto; padding-top: 10px; font-size: 13px; color: var(--accent); font-weight: 650; }
 .squircle { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: #fff; flex: none; }
 .squircle svg { width: 24px; height: 24px; }
-.credit { margin-top: 28px; text-align: center; }
+.credit { margin-top: 36px; padding-top: 18px; border-top: 1px solid var(--sep); color: var(--muted); font-size: 13px; line-height: 1.55; }
+.credit p { margin: 0 0 10px; }
+.credit b { color: var(--ink-2); }
+.credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.credit dl { margin: 0; display: grid; gap: 4px; }
+.credit dl > div { display: grid; grid-template-columns: 72px 1fr; gap: 8px; }
+.credit dt { color: var(--ink-2); font-weight: 600; }
+.credit dd { margin: 0; }
 @media (max-width: 760px) {
   .home-hero { grid-template-columns: 1fr; padding: 20px; }
   .home-hero button { justify-self: start; }
@@ -361,3 +368,11 @@ label.inline { display: inline-flex; gap: 8px; align-items: center; font-size: 1
 .stage.stage-play { grid-template-columns: minmax(0, min(760px, calc(100vh - 200px))) minmax(300px, 1fr); }
 @media (max-width: 900px) { .stage.stage-play { grid-template-columns: 1fr; } .stage-play .board-col { max-width: 760px; } }
 @media (max-width: 760px) { .stage-play .board-col { max-width: none; } }
+
+/* 로고 = 첫 화면 버튼 */
+button.brand { background: none; border: 0; padding: 0; min-height: 0; box-shadow: none; cursor: pointer; border-radius: 10px; }
+button.brand:hover .brand-mark { filter: brightness(1.1); }
+/* 보드 위 수 평가 배지(도착 칸 오른쪽 위) */
+.sq-badge { position: absolute; top: 3cqw; right: 3cqw; z-index: 5; min-width: max(40cqw, 20px); height: max(40cqw, 20px); padding: 0 5cqw; border-radius: 999px; display: grid; place-items: center; font-size: max(21cqw, 11px); font-weight: 800; letter-spacing: -0.04em; box-shadow: 0 1px 3px rgba(0,0,0,.35), 0 0 0 1.5px #fff; pointer-events: none; line-height: 1; }
+.sq-host { container-type: inline-size; }
+.legend.all { display: flex; flex-wrap: wrap; gap: 6px 12px; }

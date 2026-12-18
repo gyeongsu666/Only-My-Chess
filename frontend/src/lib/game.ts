@@ -1,7 +1,8 @@
 // 대국 기록과 분석 결과를 합쳐 수마다 등급을 계산한다.
 import { Chess } from 'chess.js';
 import type { Analysis } from './engine';
-import { gradeMove, lineToWin, moveAccuracy, type Grade } from './grading';
+import { classify, lineToWin, moveAccuracy, type Grade } from './grading';
+import { inBook, type Opening } from './book';
 
 export const START_FEN = new Chess().fen();
 
@@ -37,21 +38,97 @@ export function whiteWin(fen: string, analyses: Record<string, Analysis>): numbe
   return fen.split(' ')[1] === 'w' ? w : 100 - w;
 }
 
-export function gradePlies(plies: Ply[], analyses: Record<string, Analysis>): GradedPly[] {
-  return plies.map((p) => {
+const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+
+/** color 쪽에서 본 기물 점수 차(내 기물 − 상대 기물). */
+function balance(fen: string, color: 'w' | 'b'): number {
+  let s = 0;
+  for (const ch of fen.split(' ')[0]) {
+    const v = VALUE[ch.toLowerCase()];
+    if (v === undefined) continue;
+    const mine = (ch === ch.toUpperCase()) === (color === 'w');
+    s += mine ? v : -v;
+  }
+  return s;
+}
+
+/** 내 수 + 상대의 최선 응수 뒤에 기물 점수가 2점 이상 줄면 희생으로 본다. */
+function isSacrifice(p: Ply, analyses: Record<string, Analysis>): boolean {
+  const reply = analyses[p.fenAfter]?.lines[0]?.pv[0];
+  if (!reply) return false;
+  try {
+    const c = new Chess(p.fenAfter);
+    c.move({ from: reply.slice(0, 2), to: reply.slice(2, 4), promotion: reply[4] });
+    return balance(p.fenBefore, p.color) - balance(c.fen(), p.color) >= 2;
+  } catch {
+    return false;
+  }
+}
+
+/** 1순위와 2순위 수의 승률 차이가 10%p 이상이면 "유일하게 좋은 수"가 있는 국면. */
+function hasOnlyMove(fen: string, analyses: Record<string, Analysis>): boolean {
+  const lines = analyses[fen]?.lines;
+  if (!lines || lines.length < 2) return false;
+  return lineToWin(lines[0]) - lineToWin(lines[1]) >= 10;
+}
+
+const lossOf = (g: { winBefore: number | null; winAfter: number | null }) =>
+  g.winBefore === null || g.winAfter === null ? null : g.winBefore - g.winAfter;
+
+/** 수마다 승률과 등급(chess.com식 10단계)을 계산한다. openings가 있으면 정석도 가린다. */
+export function gradePlies(plies: Ply[], analyses: Record<string, Analysis>, openings: Opening[] | null = null): GradedPly[] {
+  const out: GradedPly[] = [];
+  plies.forEach((p, i) => {
     const before = positionWin(p.fenBefore, analyses);
     const afterOpp = positionWin(p.fenAfter, analyses);
     const after = afterOpp === null ? null : 100 - afterOpp;
     const bestUci = analyses[p.fenBefore]?.bestmove ?? null;
     let grade: Grade | null = null;
     if (before !== null && after !== null) {
-      grade = gradeMove(before - after, bestUci === p.uci);
+      grade = classify({
+        loss: before - after,
+        winBefore: before,
+        winAfter: after,
+        isBest: bestUci === p.uci,
+        isBook: !!openings && inBook(openings, plies.slice(0, i + 1).map((q) => q.uci)),
+        sacrifice: isSacrifice(p, analyses),
+        onlyMove: hasOnlyMove(p.fenBefore, analyses),
+        oppLoss: i > 0 ? lossOf(out[i - 1]) : null,
+      });
     }
-    return { ...p, winBefore: before, winAfter: after, grade, bestUci };
+    out.push({ ...p, winBefore: before, winAfter: after, grade, bestUci });
   });
+  return out;
 }
 
-export function summarize(graded: GradedPly[], color: 'w' | 'b') {
+/**
+ * 저장된 대국의 등급을 지금 기준으로 다시 매긴다(엔진 분석 없이 저장된 승률만으로).
+ * 탁월한 수·훌륭한 수는 분석 줄이 있어야 판단할 수 있어 저장된 값을 그대로 둔다.
+ */
+export function regrade(moves: GradedPly[], openings: Opening[] | null): GradedPly[] {
+  const out: GradedPly[] = [];
+  moves.forEach((m, i) => {
+    let grade = m.grade;
+    if (grade !== 'brilliant' && grade !== 'great' && m.winBefore !== null && m.winAfter !== null) {
+      grade = classify({
+        loss: m.winBefore - m.winAfter,
+        winBefore: m.winBefore,
+        winAfter: m.winAfter,
+        isBest: m.bestUci === m.uci,
+        isBook: !!openings && inBook(openings, moves.slice(0, i + 1).map((q) => q.uci)),
+        sacrifice: false,
+        onlyMove: false,
+        oppLoss: i > 0 ? lossOf(out[i - 1]) : null,
+      });
+    }
+    out.push({ ...m, grade });
+  });
+  return out;
+}
+
+export type Summary = { accuracy: number | null; inaccuracy: number; mistake: number; miss: number; blunder: number };
+
+export function summarize(graded: GradedPly[], color: 'w' | 'b'): Summary {
   const mine = graded.filter((g) => g.color === color && g.grade !== null);
   const losses = mine.map((g) => Math.max(0, (g.winBefore ?? 0) - (g.winAfter ?? 0)));
   const accuracy = losses.length ? losses.reduce((s, l) => s + moveAccuracy(l), 0) / losses.length : null;
@@ -60,6 +137,7 @@ export function summarize(graded: GradedPly[], color: 'w' | 'b') {
     accuracy,
     inaccuracy: count('inaccuracy'),
     mistake: count('mistake'),
+    miss: count('miss'),
     blunder: count('blunder'),
   };
 }

@@ -80,9 +80,31 @@ export function LearnPage({ onPlay }: { onPlay: () => void }) {
           );
         })}
       </div>
-      <p className="muted small credit">
-        퍼즐과 오프닝 데이터: 허깅페이스 Lichess/chess-puzzles, Lichess/chess-openings (CC0)
-      </p>
+      <footer className="credit">
+        <p>
+          <b>Only My Chess</b> · <a href="https://github.com/gyeongsu666/Only-My-Chess" target="_blank" rel="noreferrer">소스 코드</a> GPL-3.0
+          (Stockfish가 GPL-3.0이라 앱 전체를 같은 라이선스로 공개합니다)
+        </p>
+        <dl>
+          <div><dt>데이터</dt><dd>
+            <a href="https://huggingface.co/datasets/Lichess/chess-puzzles" target="_blank" rel="noreferrer">Lichess/chess-puzzles</a>,{' '}
+            <a href="https://huggingface.co/datasets/Lichess/chess-openings" target="_blank" rel="noreferrer">Lichess/chess-openings</a> · CC0 1.0
+          </dd></div>
+          <div><dt>AI 모델</dt><dd>
+            <a href="https://github.com/CSSLab/maia2" target="_blank" rel="noreferrer">Maia-2</a>(CSSLab) ·{' '}
+            <a href="https://huggingface.co/gyeongsu11/maia2-rapid-onnx" target="_blank" rel="noreferrer">ONNX 변환본</a> · MIT
+          </dd></div>
+          <div><dt>수 분석</dt><dd>
+            <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noreferrer">Stockfish.js 19</a> · GPL-3.0
+          </dd></div>
+          <div><dt>라이브러리</dt><dd>
+            chess.js · BSD-2-Clause, react-chessboard · MIT, onnxruntime-web · MIT, React · MIT
+          </dd></div>
+          <div><dt>글꼴</dt><dd>
+            <a href="https://github.com/orioncactus/pretendard" target="_blank" rel="noreferrer">Pretendard</a> · SIL OFL 1.1
+          </dd></div>
+        </dl>
+      </footer>
     </div>
   );
 }

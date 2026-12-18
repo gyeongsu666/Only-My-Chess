@@ -16,6 +16,12 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('learn');
   const [savedVersion, setSavedVersion] = useState(0);
   const [continueReq, setContinueReq] = useState<ContinueRequest | null>(null);
+  const [homeKey, setHomeKey] = useState(0); // 바꾸면 학습 화면이 첫 화면으로 돌아간다
+
+  const goHome = () => {
+    setHomeKey((k) => k + 1);
+    go('learn');
+  };
 
   const go = (t: Tab) => {
     setTab(t);
@@ -26,9 +32,9 @@ export default function App() {
     <div className="app">
       {/* PC: 위쪽 세그먼트 컨트롤, 휴대폰: 아래쪽 탭 바(애플 앱 방식) */}
       <header className="topbar">
-        <div className="brand" role="img" aria-label="Only My Chess">
+        <button className="brand" onClick={goHome} aria-label="Only My Chess 첫 화면으로" title="첫 화면으로">
           <span className="brand-mark" aria-hidden>♞</span>
-        </div>
+        </button>
         <nav className="segmented" aria-label="메뉴">
           {TABS.map((t) => (
             <button key={t.id} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
@@ -39,7 +45,7 @@ export default function App() {
       </header>
       <main>
         {/* 탭을 바꿔도 진행 중인 대국·학습이 사라지지 않도록 숨기기만 한다. */}
-        <div hidden={tab !== 'learn'}><LearnPage onPlay={() => go('play')} /></div>
+        <div hidden={tab !== 'learn'}><LearnPage key={homeKey} onPlay={() => go('play')} /></div>
         <div hidden={tab !== 'play'}>
           <PlayPage continueRequest={continueReq} onSaved={() => setSavedVersion((v) => v + 1)} />
         </div>

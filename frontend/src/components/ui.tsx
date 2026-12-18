@@ -1,5 +1,7 @@
 // 공용 UI 조각: 아이콘(SF Symbols 느낌의 선 아이콘), 뒤로 버튼, 판 아래 안내 띠, 판 색상.
 import type { CSSProperties, ReactNode } from 'react';
+import type { SquareRenderer } from 'react-chessboard';
+import { GRADE_INFO, type Grade } from '../lib/grading';
 
 const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
@@ -105,3 +107,26 @@ export const ARROW = {
   hint: 'rgba(52, 199, 89, 0.85)',
   human: 'rgba(255, 149, 0, 0.85)',
 };
+
+/**
+ * 방금 둔 수의 도착 칸 오른쪽 위에 등급 배지를 그리는 squareRenderer.
+ * react-chessboard는 squareRenderer가 칸 안쪽을 통째로 대신하므로 squareStyles도 여기서 다시 칠한다.
+ */
+export function gradeSquareRenderer(
+  target: { square: string; grade: Grade } | null,
+  squareStyles: Record<string, CSSProperties>,
+): SquareRenderer | undefined {
+  if (!target) return undefined;
+  const info = GRADE_INFO[target.grade];
+  return ({ square, children }) => {
+    if (square !== target.square) return null as unknown as React.JSX.Element; // 나머지 칸은 기본 그리기
+    return (
+      <div className="sq-host" style={{ width: '100%', height: '100%', position: 'relative', ...squareStyles[square] }}>
+        {children}
+        <span className="sq-badge" style={{ background: info.color, color: info.ink }} title={info.label} aria-label={info.label}>
+          {info.symbol}
+        </span>
+      </div>
+    );
+  };
+}
