@@ -376,3 +376,15 @@ button.brand:hover .brand-mark { filter: brightness(1.1); }
 .sq-badge { position: absolute; top: 3cqw; right: 3cqw; z-index: 5; min-width: max(40cqw, 20px); height: max(40cqw, 20px); padding: 0 5cqw; border-radius: 999px; display: grid; place-items: center; font-size: max(21cqw, 11px); font-weight: 800; letter-spacing: -0.04em; box-shadow: 0 1px 3px rgba(0,0,0,.35), 0 0 0 1.5px #fff; pointer-events: none; line-height: 1; }
 .sq-host { container-type: inline-size; }
 .legend.all { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+/* 기보: 백·흑 칸 나누기 */
+.movelist { margin: 0; border: 1px solid var(--sep); border-radius: 12px; }
+.moves-grid { grid-template-columns: 44px 1fr 1fr; }
+.moves-grid .mh { position: sticky; top: 0; z-index: 1; background: var(--surface-2); padding: 7px 10px; font-size: 13px; font-weight: 700; color: var(--ink-2); border-bottom: 1px solid var(--sep); display: flex; align-items: center; gap: 6px; }
+.moves-grid .mh.b, .moves-grid .mv-cell.b { border-left: 1px solid var(--sep); }
+.side-dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; box-shadow: inset 0 0 0 1px rgba(0,0,0,.3); }
+.side-dot.w { background: #fff; }
+.side-dot.b { background: #1d1d1f; }
+.moves-grid .no { padding: 6px 10px; display: flex; align-items: center; }
+.moves-grid .mv-cell { padding: 2px 4px; min-height: 34px; display: flex; align-items: center; }
+.moves-grid .mv-cell button.mv { width: 100%; }
+.moves-grid .odd { background: rgba(118, 118, 128, 0.06); }

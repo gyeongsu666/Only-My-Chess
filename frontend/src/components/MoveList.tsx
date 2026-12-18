@@ -22,23 +22,40 @@ export function MoveList({ plies, current, onSelect }: Props) {
 
   if (!plies.length) return <p className="muted">첫 수를 두면 여기에 기록됩니다.</p>;
 
-  const cells: React.ReactNode[] = [];
+  // 한 줄 = 한 수(백·흑). 흑으로 시작한 대국은 첫 줄의 백 칸을 비운다.
   const startBlack = plies[0].color === 'b';
-  if (startBlack) cells.push(<span key="n0" className="no">1.</span>, <span key="e0" />);
+  const rows: { no: number; w: number | null; b: number | null }[] = [];
   plies.forEach((p, i) => {
-    if (p.color === 'w') cells.push(<span key={`n${i}`} className="no">{Math.floor((i + (startBlack ? 1 : 0)) / 2) + 1}.</span>);
-    cells.push(
-      <button key={i} className={`mv ${i + 1 === current ? 'active' : ''}`} onClick={() => onSelect(i + 1)}>
-        {p.san}
-        {p.grade && <GradeBadge grade={p.grade} />}
-      </button>,
-    );
+    const no = Math.floor((i + (startBlack ? 1 : 0)) / 2) + 1;
+    if (!rows.length || rows[rows.length - 1].no !== no) rows.push({ no, w: null, b: null });
+    rows[rows.length - 1][p.color] = i;
   });
+  const cell = (i: number | null, side: 'w' | 'b', odd: boolean) =>
+    i === null ? (
+      <span key={`${side}-empty`} className={`mv-cell ${side} ${odd ? 'odd' : ''}`} />
+    ) : (
+      <span key={i} className={`mv-cell ${side} ${odd ? 'odd' : ''}`}>
+        <button className={`mv ${i + 1 === current ? 'active' : ''}`} onClick={() => onSelect(i + 1)}>
+          {plies[i].san}
+          {plies[i].grade && <GradeBadge grade={plies[i].grade!} />}
+        </button>
+      </span>
+    );
+  const cells = rows.flatMap((r, k) => [
+    <span key={`n${r.no}`} className={`no ${k % 2 ? 'odd' : ''}`}>{r.no}.</span>,
+    <span key={`w${r.no}`} style={{ display: 'contents' }}>{cell(r.w, 'w', k % 2 === 1)}</span>,
+    <span key={`b${r.no}`} style={{ display: 'contents' }}>{cell(r.b, 'b', k % 2 === 1)}</span>,
+  ]);
 
   return (
     <>
       <div className="movelist" ref={box}>
-        <div className="moves-grid">{cells}</div>
+        <div className="moves-grid">
+          <span className="mh no" />
+          <span className="mh w"><i className="side-dot w" />백</span>
+          <span className="mh b"><i className="side-dot b" />흑</span>
+          {cells}
+        </div>
       </div>
       <div className="legend all" aria-label="기호 뜻">
         {GRADE_ORDER.map((g) => (
