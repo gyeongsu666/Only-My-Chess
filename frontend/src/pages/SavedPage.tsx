@@ -1,6 +1,7 @@
 // F7: 저장한 대국 목록·다시보기 / F6: 대국 후 복기 요약
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Chessboard } from 'react-chessboard';
+import { useMoveSound } from '../lib/sound';
 import {
   buildPgn,
   deleteGame,
@@ -156,6 +157,7 @@ function Replay({ game, openings, onBack, onContinue }: { game: SavedGame; openi
   const [idx, setIdx] = useState(n); // 0 = 시작 국면
   const my: 'w' | 'b' = game.myColor === 'white' ? 'w' : 'b';
   const fen = idx === 0 ? plies[0]?.fenBefore ?? 'start' : plies[idx - 1].fenAfter;
+  useMoveSound(fen);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

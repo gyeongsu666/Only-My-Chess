@@ -3,6 +3,7 @@ import { PlayPage, type ContinueRequest } from './pages/PlayPage';
 import { LearnPage } from './pages/LearnPage';
 import { SavedPage } from './pages/SavedPage';
 import { Icon } from './components/ui';
+import { setSoundEnabled, useSoundEnabled } from './lib/sound';
 
 type Tab = 'learn' | 'play' | 'saved';
 
@@ -17,6 +18,7 @@ export default function App() {
   const [savedVersion, setSavedVersion] = useState(0);
   const [continueReq, setContinueReq] = useState<ContinueRequest | null>(null);
   const [homeKey, setHomeKey] = useState(0); // 바꾸면 학습 화면이 첫 화면으로 돌아간다
+  const soundOn = useSoundEnabled();
 
   const goHome = () => {
     setHomeKey((k) => k + 1);
@@ -42,6 +44,10 @@ export default function App() {
             </button>
           ))}
         </nav>
+        <button className="sound-toggle" onClick={() => setSoundEnabled(!soundOn)} aria-pressed={soundOn}
+          aria-label={soundOn ? '효과음 끄기' : '효과음 켜기'} title={soundOn ? '효과음 끄기' : '효과음 켜기'}>
+          {soundOn ? <Icon.sound /> : <Icon.mute />}
+        </button>
       </header>
       <main>
         {/* 탭을 바꿔도 진행 중인 대국·학습이 사라지지 않도록 숨기기만 한다. */}

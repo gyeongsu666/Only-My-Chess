@@ -7,6 +7,7 @@ import { recordResult, getProgress, TOPIC_KO, type Puzzle } from '../lib/puzzles
 import { uciToArrow, uciToSan } from '../lib/game';
 import { ARROW, BackButton, HL, Icon, Prompt, boardDecor, boardTheme } from './ui';
 import { useClickMove } from './useClickMove';
+import { play, useMoveSound } from '../lib/sound';
 
 type Status = 'loading' | 'playing' | 'wrong' | 'solved' | 'shown';
 
@@ -131,6 +132,11 @@ export function PuzzleRunner({ puzzles, backLabel, title, subtitle, tip, onBack 
   }
   if (hint >= 1 && expected && status !== 'shown') squareStyles[expected.slice(0, 2)] = HL.hint;
 
+  useMoveSound(fen);
+  useEffect(() => {
+    if (status === 'wrong') play('wrong');
+    if (status === 'solved') setTimeout(() => play('correct'), 180);
+  }, [status, mistakes]);
   const click = useClickMove({ fen, side: myColor, enabled: status === 'playing' || status === 'wrong', onMove: onDrop });
   const decor = boardDecor(fen, null, { ...squareStyles, ...click.styles });
 

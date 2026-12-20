@@ -9,6 +9,7 @@ import { getEngine } from '../lib/engine';
 import { formatScore } from '../lib/grading';
 import { ARROW, BackButton, HL, Icon, Prompt, boardTheme } from './ui';
 import { useClickMove } from './useClickMove';
+import { play, useMoveSound } from '../lib/sound';
 
 type Mode = 'watch' | 'quiz' | 'puzzles';
 
@@ -84,10 +85,12 @@ export function OpeningLesson({ opening, onBack }: { opening: CuratedOpening; on
     if (from + to !== expected.slice(0, 4)) {
       setQMistakes((m) => m + 1);
       setQWrongAt(qPos);
+      play('wrong');
       return false;
     }
     setQWrongAt(null);
     setQPos(qPos + 1);
+    if (qPos + 1 >= n) setTimeout(() => play('correct'), 180);
     return true;
   };
 
@@ -97,6 +100,8 @@ export function OpeningLesson({ opening, onBack }: { opening: CuratedOpening; on
     enabled: mode === 'quiz' && qPos < n && sideOf(qPos) === mySide,
     onMove: onQuizDrop,
   });
+
+  useMoveSound(mode === 'puzzles' ? '' : fens[mode === 'quiz' ? qPos : pos] ?? '');
 
   if (mode === 'puzzles') {
     return (

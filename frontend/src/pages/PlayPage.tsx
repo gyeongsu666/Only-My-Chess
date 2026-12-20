@@ -1,5 +1,6 @@
 // F3·F4·F5: Maia2와 대국하면서 수마다 점수·등급을 보고 최선의 수를 추천받는다.
 import { Chess } from 'chess.js';
+import { useMoveSound } from '../lib/sound';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chessboard } from 'react-chessboard';
 import { getEngine, type Analysis } from '../lib/engine';
@@ -68,6 +69,7 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
   const liveFen = plies.length ? plies[plies.length - 1].fenAfter : START_FEN;
   const shownIndex = viewIndex ?? plies.length; // 0 = 시작 국면, n = n수 뒤
   const shownFen = shownIndex === 0 ? START_FEN : plies[shownIndex - 1].fenAfter;
+  useMoveSound(shownFen);
   const game = useMemo(() => replay(plies), [plies]);
   const status = resultOf(game);
   const turn = liveFen.split(' ')[1] as Side;
