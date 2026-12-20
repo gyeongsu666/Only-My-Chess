@@ -12,3 +12,9 @@ deploy/
 frontend/public/models/
 *.onnx
 *.parquet
+
+# 내 컴퓨터 전용 설정(개발 중 모델을 로컬 파일에서 읽기)
+*.local
+
+# 제출용 묶음
+제출/
