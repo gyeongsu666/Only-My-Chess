@@ -1,5 +1,5 @@
 // 효과음: 음원 파일 없이 Web Audio로 그 자리에서 합성한다(라이선스·용량 걱정 없음).
-// 나무 기물이 판에 닿는 소리 = 짧은 잡음을 대역 필터로 걸러 낸 "톡" + 낮은 사인파의 울림.
+// 기물 소리 = 아주 짧은 고음 잡음("착" 하고 부딪히는 순간) + 음높이가 떨어지는 짧은 나무 울림.
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { Chess } from 'chess.js';
 
@@ -42,31 +42,56 @@ function noise(a: AudioContext): AudioBuffer {
   return noiseBuf;
 }
 
-/** 나무 "톡" 한 번. freq가 낮을수록 묵직하게(잡기), gain이 클수록 크게. */
-function knock(a: AudioContext, t: number, freq: number, gain: number, len = 0.07) {
+/**
+ * "착" 한 번: 아주 짧은 고음 잡음(딱 부딪히는 순간) + 음높이가 빠르게 떨어지는 짧은 몸통음(나무 울림).
+ * 전체 길이를 40ms 안팎으로 줄이고 낮은 웅웅거림을 없애 또렷하게 들리게 했다.
+ * pitch가 낮을수록 묵직하게(잡기), gain이 클수록 크게.
+ */
+function snap(a: AudioContext, t: number, gain: number, pitch = 1) {
+  const out = a.createGain();
+  out.gain.value = gain;
+  out.connect(a.destination);
+
+  // 1) 부딪히는 순간: 2~5kHz 대역의 잡음, 1.5ms 만에 최고점 → 25ms 안에 사라짐
   const src = a.createBufferSource();
   src.buffer = noise(a);
+  const hp = a.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 1800 * pitch;
   const bp = a.createBiquadFilter();
   bp.type = 'bandpass';
-  bp.frequency.value = freq;
-  bp.Q.value = 1.4;
-  const g = a.createGain();
-  g.gain.setValueAtTime(gain, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + len);
-  src.connect(bp).connect(g).connect(a.destination);
+  bp.frequency.value = 3200 * pitch;
+  bp.Q.value = 0.8;
+  const ng = a.createGain();
+  ng.gain.setValueAtTime(0.0001, t);
+  ng.gain.exponentialRampToValueAtTime(1, t + 0.0015);
+  ng.gain.exponentialRampToValueAtTime(0.001, t + 0.025);
+  src.connect(hp).connect(bp).connect(ng).connect(out);
   src.start(t);
-  src.stop(t + len + 0.02);
-  // 판이 울리는 낮은 몸통 소리
-  tone(a, t, freq / 9, gain * 0.9, len * 1.3, 'sine');
+  src.stop(t + 0.04);
+
+  // 2) 나무 몸통: 900Hz → 420Hz로 빠르게 떨어지는 짧은 음
+  const o = a.createOscillator();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(900 * pitch, t);
+  o.frequency.exponentialRampToValueAtTime(420 * pitch, t + 0.03);
+  const og = a.createGain();
+  og.gain.setValueAtTime(0.0001, t);
+  og.gain.exponentialRampToValueAtTime(0.45, t + 0.002);
+  og.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+  o.connect(og).connect(out);
+  o.start(t);
+  o.stop(t + 0.06);
 }
 
-function tone(a: AudioContext, t: number, freq: number, gain: number, len: number, type: OscillatorType = 'sine') {
+/** 맑은 사인파 한 음(알림용). 짧게 올라갔다 부드럽게 사라진다. */
+function tone(a: AudioContext, t: number, freq: number, gain: number, len: number) {
   const o = a.createOscillator();
-  o.type = type;
+  o.type = 'sine';
   o.frequency.value = freq;
   const g = a.createGain();
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(gain, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(gain, t + 0.006);
   g.gain.exponentialRampToValueAtTime(0.0001, t + len);
   o.connect(g).connect(a.destination);
   o.start(t);
@@ -79,14 +104,14 @@ export function play(sfx: Sfx) {
   if (!a) return;
   const t = a.currentTime + 0.005;
   switch (sfx) {
-    case 'move': knock(a, t, 1700, 0.55); break;
-    case 'capture': knock(a, t, 1100, 0.8, 0.09); knock(a, t + 0.035, 1500, 0.45); break;
-    case 'castle': knock(a, t, 1700, 0.5); knock(a, t + 0.11, 1500, 0.5); break;
-    case 'check': knock(a, t, 1600, 0.5); tone(a, t + 0.02, 1320, 0.12, 0.25, 'triangle'); break;
-    case 'promote': knock(a, t, 1700, 0.5); [784, 988, 1319].forEach((f, i) => tone(a, t + 0.05 + i * 0.07, f, 0.1, 0.18, 'triangle')); break;
-    case 'end': [523, 659, 784, 1047].forEach((f, i) => tone(a, t + 0.12 + i * 0.09, f, 0.11, 0.5, 'triangle')); break;
-    case 'correct': tone(a, t, 880, 0.13, 0.16, 'triangle'); tone(a, t + 0.1, 1319, 0.13, 0.3, 'triangle'); break;
-    case 'wrong': tone(a, t, 220, 0.16, 0.14, 'square'); tone(a, t + 0.12, 165, 0.16, 0.22, 'square'); break;
+    case 'move': snap(a, t, 0.6); break;
+    case 'capture': snap(a, t, 0.85, 0.8); break; // 더 크고 조금 낮게: "탁"
+    case 'castle': snap(a, t, 0.55); snap(a, t + 0.09, 0.55, 0.92); break; // 착-착
+    case 'check': snap(a, t, 0.6); tone(a, t + 0.03, 1568, 0.09, 0.16); break;
+    case 'promote': snap(a, t, 0.6); tone(a, t + 0.05, 1047, 0.08, 0.12); tone(a, t + 0.11, 1568, 0.08, 0.18); break;
+    case 'end': [523, 659, 784].forEach((f, i) => tone(a, t + 0.15 + i * 0.08, f, 0.09, 0.45)); break;
+    case 'correct': tone(a, t, 1047, 0.1, 0.12); tone(a, t + 0.08, 1568, 0.1, 0.22); break;
+    case 'wrong': tone(a, t, 330, 0.12, 0.12); tone(a, t + 0.09, 247, 0.12, 0.18); break;
   }
 }
 
