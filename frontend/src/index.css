@@ -275,6 +275,28 @@ textarea { font-family: ui-monospace, 'SF Mono', Consolas, monospace; font-size:
 .evalbar-white { position: absolute; left: 0; right: 0; bottom: 0; background: #f5f5f7; transition: height 0.5s cubic-bezier(.2,.8,.2,1); }
 .evalbar.flipped .evalbar-white { bottom: auto; top: 0; }
 @media (max-width: 760px) { .evalbar { width: 12px; border-radius: 0; } }
+/* 막대 끝 승률 숫자 */
+.evalbar { width: 30px; }
+.evalbar-pct { position: absolute; left: 0; right: 0; text-align: center; font-size: 11px; font-weight: 750; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; pointer-events: none; }
+.evalbar-pct small { font-size: 8px; font-weight: 700; margin-left: 0.5px; }
+.evalbar-pct.top { top: 7px; }
+.evalbar-pct.bottom { bottom: 7px; }
+.evalbar-pct.on-white { color: #1d1d1f; }
+.evalbar-pct.on-black { color: #f5f5f7; }
+@media (max-width: 760px) { .evalbar { width: 22px; } .evalbar-pct { font-size: 9px; } .evalbar-pct small { display: none; } .evalbar-pct.top { top: 4px; } .evalbar-pct.bottom { bottom: 4px; } }
+
+/* 프로모션 기물 고르기 */
+.board { position: relative; }
+.promo { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(0, 0, 0, 0.35); backdrop-filter: blur(2px); }
+.promo-card { background: var(--surface); color: var(--ink); border-radius: 16px; padding: 16px 16px 10px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25); text-align: center; }
+.promo-card p { margin: 0 0 12px; font-weight: 700; font-size: 15px; }
+.promo-row { display: flex; gap: 8px; }
+.promo-row button { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 76px; padding: 8px 4px 8px; border-radius: 12px; background: var(--fill); font-size: 13px; font-weight: 600; }
+.promo-row button:hover, .promo-row button:focus-visible { background: var(--accent-soft); }
+.promo-piece { width: 56px; height: 56px; display: block; }
+.promo-piece svg { width: 100%; height: 100%; }
+.promo-cancel { margin-top: 8px; }
+@media (max-width: 760px) { .promo-row button { width: 62px; } .promo-piece { width: 44px; height: 44px; } }
 .eval-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; padding: 5px 10px; border-radius: 999px; background: var(--fill); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .eval-pill i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; box-shadow: inset 0 0 0 1px rgba(0,0,0,.3); }
 

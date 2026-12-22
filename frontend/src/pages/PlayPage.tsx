@@ -22,6 +22,7 @@ import { BOOK_PLIES, bookMoves, currentOpening, loadOpenings, pickBookMove, type
 import { EvalBar, EvalPill } from '../components/EvalBar';
 import { ARROW, Icon, Prompt, boardTheme, boardDecor } from '../components/ui';
 import { useClickMove } from '../components/useClickMove';
+import { usePromotion } from '../components/Promotion';
 import { openingKo } from '../lib/openingKo';
 import { MoveList } from '../components/MoveList';
 import { buildPgn, newId, saveGame, toSavedMoves, today, type SavedGame } from '../lib/storage';
@@ -250,7 +251,8 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
   );
 
   const canMove = myTurn && viewIndex === null && !aiThinking;
-  const click = useClickMove({ fen: shownFen, side: myColor, enabled: canMove, onMove: pushMove });
+  const promo = usePromotion(shownFen, pushMove);
+  const click = useClickMove({ fen: shownFen, side: myColor, enabled: canMove, onMove: promo.tryMove });
   const decor = useMemo(
     () => boardDecor(shownFen, lastPly?.grade ? { square: lastPly.uci.slice(2, 4), grade: lastPly.grade } : null, { ...squareStyles, ...click.styles }),
     [shownFen, lastPly, squareStyles, click.styles],
@@ -297,9 +299,10 @@ export function PlayPage({ continueRequest, onSaved }: { continueRequest?: Conti
                   allowDragging: canMove,
                   canDragPiece: ({ piece }) => piece.pieceType[0] === myColor,
                   onPieceDrop: ({ sourceSquare, targetSquare }) =>
-                    canMove && targetSquare ? pushMove(sourceSquare, targetSquare) : false,
+                    canMove && targetSquare ? promo.tryMove(sourceSquare, targetSquare) : false,
                 }}
               />
+              {promo.picker}
             </div>
           </div>
           {prompt}

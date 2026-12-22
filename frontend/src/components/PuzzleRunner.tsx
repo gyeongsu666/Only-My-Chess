@@ -7,6 +7,7 @@ import { recordResult, getProgress, TOPIC_KO, type Puzzle } from '../lib/puzzles
 import { uciToArrow, uciToSan } from '../lib/game';
 import { ARROW, BackButton, HL, Icon, Prompt, boardDecor, boardTheme } from './ui';
 import { useClickMove } from './useClickMove';
+import { usePromotion } from './Promotion';
 import { play, useMoveSound } from '../lib/sound';
 
 type Status = 'loading' | 'playing' | 'wrong' | 'solved' | 'shown';
@@ -68,13 +69,13 @@ export function PuzzleRunner({ puzzles, backLabel, title, subtitle, tip, onBack 
     setProgressTick((x) => x + 1);
   };
 
-  const onDrop = (from: string, to: string): boolean => {
+  const onDrop = (from: string, to: string, promotion?: string): boolean => {
     if (status !== 'playing' && status !== 'wrong') return false;
     const expected = puzzle.moves[step];
     const c = new Chess(fen);
     let move;
     try {
-      move = c.move({ from, to, promotion: expected.slice(0, 4) === from + to ? expected[4] ?? 'q' : 'q' });
+      move = c.move({ from, to, promotion: promotion ?? 'q' });
     } catch {
       return false; // 규칙에 어긋난 수
     }
@@ -137,7 +138,8 @@ export function PuzzleRunner({ puzzles, backLabel, title, subtitle, tip, onBack 
     if (status === 'wrong') play('wrong');
     if (status === 'solved') setTimeout(() => play('correct'), 180);
   }, [status, mistakes]);
-  const click = useClickMove({ fen, side: myColor, enabled: status === 'playing' || status === 'wrong', onMove: onDrop });
+  const promo = usePromotion(fen, onDrop);
+  const click = useClickMove({ fen, side: myColor, enabled: status === 'playing' || status === 'wrong', onMove: promo.tryMove });
   const decor = boardDecor(fen, null, { ...squareStyles, ...click.styles });
 
   const progress = getProgress();
@@ -201,9 +203,10 @@ export function PuzzleRunner({ puzzles, backLabel, title, subtitle, tip, onBack 
                   onPieceDrag: click.clear,
                   allowDragging: status === 'playing' || status === 'wrong',
                   canDragPiece: ({ piece }) => piece.pieceType[0] === myColor,
-                  onPieceDrop: ({ sourceSquare, targetSquare }) => (targetSquare ? onDrop(sourceSquare, targetSquare) : false),
+                  onPieceDrop: ({ sourceSquare, targetSquare }) => (targetSquare ? promo.tryMove(sourceSquare, targetSquare) : false),
                 }}
               />
+              {promo.picker}
             </div>
           </div>
           {prompt}

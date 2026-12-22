@@ -10,10 +10,21 @@ function useLastKnown(v: number | null): number | null {
 }
 
 export function EvalBar({ whitePct, flipped }: { whitePct: number | null; flipped: boolean }) {
-  const w = useLastKnown(whitePct) ?? 50;
+  const known = useLastKnown(whitePct);
+  const w = known ?? 50;
+  // 유리한 쪽 끝에 그쪽 승률을 적는다(백이 유리하면 흰 칸 끝, 흑이 유리하면 검은 칸 끝).
+  const whiteAhead = w >= 50;
+  const pct = Math.round(whiteAhead ? w : 100 - w);
+  // 화면 아래쪽 끝이 어느 색인지: 보통은 백, 흑으로 두면 뒤집혀 흑
+  const atBottom = whiteAhead !== flipped;
   return (
-    <div className={`evalbar ${flipped ? 'flipped' : ''}`} title={`백 승률 ${w.toFixed(0)}%`} aria-hidden>
+    <div className={`evalbar ${flipped ? 'flipped' : ''}`} title={`백 승률 ${w.toFixed(0)}%`} aria-label={`${whiteAhead ? '백' : '흑'} 승률 ${pct}%`}>
       <div className="evalbar-white" style={{ height: `${w}%` }} />
+      {known !== null && (
+        <span className={`evalbar-pct ${whiteAhead ? 'on-white' : 'on-black'} ${atBottom ? 'bottom' : 'top'}`}>
+          {pct}<small>%</small>
+        </span>
+      )}
     </div>
   );
 }

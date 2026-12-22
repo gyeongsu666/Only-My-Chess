@@ -170,7 +170,6 @@ const s1 = [
     ['허깅페이스 Space', 'https://huggingface.co/spaces/gyeongsu11/Only-My-Chess'],
     ['허깅페이스 모델 저장소', 'https://huggingface.co/gyeongsu11/maia2-rapid-onnx\nMaia2를 브라우저용 ONNX로 직접 변환해 올린 것'],
     ['원본 코드', 'https://github.com/gyeongsu666/Only-My-Chess\nTypeScript·Python 약 3,700줄'],
-    ['개발 기간', '2026년 12월 17일~22일(6일)'],
     ['라이선스', '앱은 GPL-3.0(Stockfish가 GPL-3.0이라 같은 라이선스로 공개). 데이터 CC0 1.0, Maia2와 변환본 MIT, chess.js BSD-2-Clause, react-chessboard·onnxruntime-web·React MIT, 글꼴 Pretendard SIL OFL 1.1. 앱 첫 화면 아래에도 표기했다'],
     ['과정 기록', '저장소의 개발기록.md(결정마다 요청 → AI 작업 → 후보 → 선택·근거)'],
   ], [2200, 7200]),
